@@ -58,11 +58,13 @@ namespace DreamDungeon
             if (!IsAlive) return;
 
             currentHP = Mathf.Max(0, currentHP - damageInfo.Amount);
+            AudioManager.Instance?.PlaySFX(AudioId.Core_Damage);
             DamageNumber.Spawn(transform.position, damageInfo.Amount.ToString(), new Color(1f, 0.2f, 0.2f), 0.045f);
             HPChanged?.Invoke(currentHP, maxHP);
 
             if (currentHP == 0)
             {
+                AudioManager.Instance?.PlaySFX(AudioId.Combat_Explosion);
                 CoreDestroyed?.Invoke();
             }
             else

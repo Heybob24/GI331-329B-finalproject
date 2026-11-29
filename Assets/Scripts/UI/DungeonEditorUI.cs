@@ -214,8 +214,7 @@ namespace DreamDungeon
             if (startRaidButton != null) startRaidButton.interactable = true;
             SetStatus("Select a room or path tool, then tap a green preview cell.");
 
-            GameObject safeRootObj = GameObject.Find("SafeAreaRoot");
-            RectTransform safeRootRt = safeRootObj != null ? safeRootObj.GetComponent<RectTransform>() : null;
+            RectTransform safeRootRt = FindSceneSafeAreaRoot();
             if (safeRootRt != null)
             {
                 redesignUI = FindAnyObjectByType<DungeonBuilderRedesignUI>() ?? gameObject.AddComponent<DungeonBuilderRedesignUI>();
@@ -339,8 +338,7 @@ namespace DreamDungeon
         private void EnsureMilestone7Systems()
         {
             GameObject builderObj = roomManager != null ? roomManager.gameObject : GameObject.Find("DungeonBuilder");
-            GameObject safeObj = GameObject.Find("SafeAreaRoot");
-            RectTransform safe = safeObj != null ? safeObj.GetComponent<RectTransform>() : null;
+            RectTransform safe = FindSceneSafeAreaRoot();
 
             if (builderObj != null)
             {
@@ -732,6 +730,18 @@ namespace DreamDungeon
             if (selectionText == null) return;
             if (cell == null) { selectionText.text = "NO CELL SELECTED"; return; }
             selectionText.text = $"CELL  {cell.Position.x + 1}, {cell.Position.y + 1}   •   {cell.CellType}";
+        }
+
+        private static RectTransform FindSceneSafeAreaRoot()
+        {
+            GameObject canvasObj = GameObject.Find("Canvas");
+            if (canvasObj != null)
+            {
+                Transform child = canvasObj.transform.Find("SafeAreaRoot");
+                if (child != null) return child.GetComponent<RectTransform>();
+            }
+            GameObject safeObj = GameObject.Find("SafeAreaRoot");
+            return safeObj != null ? safeObj.GetComponent<RectTransform>() : null;
         }
 
         private static Text FindText(string objectName)

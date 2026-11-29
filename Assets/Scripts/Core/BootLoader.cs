@@ -19,9 +19,14 @@ namespace DreamDungeon
                 new GameObject("AuthenticationManager").AddComponent<AuthenticationManager>();
 
             AnalyticsManager.EnsureInstance();
+            AudioManager.EnsureInstance();
+            NotificationManager.EnsureInstance();
 
             yield return null;
-            SceneLoader.Load("MainMenu");
+            if (!SceneLoader.Load("LoginScene"))
+            {
+                SceneLoader.Load("MainMenu");
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ namespace DreamDungeon
         public static AccountUIManager Instance { get; private set; }
 
         private RectTransform safeAreaRoot;
+        private GameObject accountBannerObj;
         private GameObject loginOverlay;
         private TextMeshProUGUI loginStatusText;
         private TextMeshProUGUI loginErrorText;
@@ -30,6 +31,8 @@ namespace DreamDungeon
 
         private bool lastAttemptWasGoogle;
         private bool uiBuilt;
+        private bool isDedicatedLoginScene;
+        private Action onLoginSceneSuccess;
 
         public bool IsLoginOverlayOpen => loginOverlay != null && loginOverlay.activeSelf;
         public bool IsCrystalShopOpen => crystalShopOverlay != null && crystalShopOverlay.activeSelf;
@@ -64,11 +67,20 @@ namespace DreamDungeon
             safeAreaRoot = safeRoot;
         }
 
+        public void InitializeForLoginScene(RectTransform safeRoot, Action onLoginSuccess)
+        {
+            isDedicatedLoginScene = true;
+            onLoginSceneSuccess = onLoginSuccess;
+            InitializeAndShowIfNeeded(safeRoot);
+            if (accountBannerObj != null) accountBannerObj.SetActive(false);
+        }
+
         public void InitializeAndShowIfNeeded(RectTransform safeRoot = null)
         {
             if (safeRoot != null) safeAreaRoot = safeRoot;
             EnsureSafeAreaAndAuth();
             if (!uiBuilt) BuildUI();
+            if (accountBannerObj != null) accountBannerObj.SetActive(!isDedicatedLoginScene);
 
             if (AuthenticationManager.Instance != null)
             {
@@ -86,21 +98,46 @@ namespace DreamDungeon
                 CrystalManager.Instance.OnCrystalBalanceChanged += HandleCrystalChanged;
             }
 
-            if (AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn)
+            if (AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn &&
+                PlayerDatabaseManager.Instance?.CurrentData != null)
             {
+                if (isDedicatedLoginScene)
+                {
+                    onLoginSceneSuccess?.Invoke();
+                    return;
+                }
                 HideLoginOverlay();
                 RefreshAccountBanner();
-            }
-            else if (AuthenticationManager.Instance != null && AuthenticationManager.Instance.HasExistingSessionToken())
-            {
-                ShowLoginOverlay();
-                SetLoadingState(true, "Connecting to Server...");
-                _ = ContinueAsGuestFlowAsync();
             }
             else
             {
                 ShowLoginOverlay();
+                _ = RunAutoLoginFlowAsync();
+            }
+        }
+
+        private async Task RunAutoLoginFlowAsync()
+        {
+            EnsureSafeAreaAndAuth();
+            SetLoadingState(true, "Connecting to Unity Gaming Services...");
+
+            AuthOperationResult autoRes = await AuthenticationManager.Instance.TryAutoLoginAsync();
+            if (autoRes.Success)
+            {
+                HandleAuthResult(autoRes);
+                return;
+            }
+
+            // If no existing session token, show Guest / Google login choices cleanly without error
+            if (autoRes.ErrorCode == AuthErrorCode.None)
+            {
                 SetLoadingState(false, "Build Your Lair. Defend Your Dreams.");
+                if (loginErrorText != null) loginErrorText.text = string.Empty;
+                if (retryButton != null) retryButton.gameObject.SetActive(false);
+            }
+            else
+            {
+                HandleAuthResult(autoRes);
             }
         }
 
@@ -193,11 +230,17 @@ namespace DreamDungeon
             {
                 if (loginErrorText != null) loginErrorText.text = string.Empty;
                 if (retryButton != null) retryButton.gameObject.SetActive(false);
+                if (isDedicatedLoginScene)
+                {
+                    onLoginSceneSuccess?.Invoke();
+                    return;
+                }
                 HideLoginOverlay();
                 RefreshAccountBanner();
             }
             else
             {
+                AudioManager.Instance?.PlayUISFX(AudioId.UI_Error);
                 if (loginErrorText != null) loginErrorText.text = $"<color=#FF7777>⚠ {res.Message}</color>";
                 if (retryButton != null) retryButton.gameObject.SetActive(true);
             }
@@ -205,13 +248,19 @@ namespace DreamDungeon
 
         private async void OnBuyCrystalPackClicked(string productId)
         {
-            if (CrystalTransactionManager.Instance == null) return;
-            RefreshCrystalShopUI($"Verifying Google Play purchase ({productId})...");
+            UnityIAPStoreBridge storeBridge = UnityIAPStoreBridge.Instance ?? FindAnyObjectByType<UnityIAPStoreBridge>();
+            if (storeBridge == null && AuthenticationManager.Instance != null)
+            {
+                storeBridge = AuthenticationManager.Instance.gameObject.AddComponent<UnityIAPStoreBridge>();
+            }
+            if (storeBridge == null)
+            {
+                ShowPurchasePopup(false, "Google Play Store bridge is unavailable.");
+                return;
+            }
 
-            string txId = $"GPA.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.{UnityEngine.Random.Range(1000, 9999)}";
-            string receipt = $"{{\"Store\":\"GooglePlay\",\"TransactionID\":\"{txId}\",\"ProductId\":\"{productId}\"}}";
-
-            PurchaseTransactionResult res = await CrystalTransactionManager.Instance.ProcessGooglePlayPurchaseAsync(productId, txId, receipt, "GooglePlay");
+            RefreshCrystalShopUI($"Connecting to Google Play Store ({productId})...");
+            PurchaseTransactionResult res = await storeBridge.InitiatePurchaseAsync(productId);
             RefreshCrystalShopUI(res.Success
                 ? $"<color=#66F088>✓ {res.Message}</color>"
                 : $"<color=#FF7777>⚠ {res.Message}</color>");
@@ -263,15 +312,17 @@ namespace DreamDungeon
         {
             if (accountHeaderBannerText == null) return;
             var profile = AuthenticationManager.Instance?.ActiveProfile;
+            var data = PlayerDatabaseManager.Instance?.CurrentData;
             if (profile == null)
             {
                 accountHeaderBannerText.text = "Not Signed In";
                 return;
             }
+            int gold = CurrencyManager.Instance != null ? CurrencyManager.Instance.Gold : (data?.currencyData != null ? data.currencyData.gold : 0);
+            int soul = CurrencyManager.Instance != null ? CurrencyManager.Instance.Soul : (data?.currencyData != null ? data.currencyData.soul : 0);
             int crystals = CrystalManager.Instance != null ? CrystalManager.Instance.CrystalBalance : profile.crystalBalance;
-            string shortId = UIStyleHelper.ShortenPlayerId(profile.playerId);
             string badge = profile.IsGoogleLinked ? "<color=#66F088>[GOOGLE]</color>" : "<color=#FFDC6E>[GUEST]</color>";
-            accountHeaderBannerText.text = $"{badge} {profile.playerName}  •  ID: {shortId}  •  <color=#C47CFF>{crystals:N0} Crystals</color>";
+            accountHeaderBannerText.text = $"{badge} {profile.playerName} (Lv.{profile.playerLevel})  •  <color=#FFD76A>{gold:N0}G</color>  <color=#C47CFF>{crystals:N0}C</color>  <color=#7CE8FF>{soul:N0}S</color>  [PROFILE]";
         }
 
         private void RefreshCrystalShopUI(string statusMsg)
@@ -315,17 +366,27 @@ namespace DreamDungeon
             var theme = UIThemeManager.Theme;
             var assets = UIThemeManager.Assets;
 
-            // Persistent Account Badge at top of Main Menu
-            GameObject bannerObj = new GameObject("AccountInfoBanner", typeof(RectTransform), typeof(Image));
+            // Persistent Clickable Account Badge at top of Main Menu (Tap to open PlayerProfileUI)
+            GameObject bannerObj = new GameObject("AccountInfoBanner", typeof(RectTransform), typeof(Image), typeof(Button));
             bannerObj.transform.SetParent(safeAreaRoot, false);
+            accountBannerObj = bannerObj;
             RectTransform bRt = bannerObj.GetComponent<RectTransform>();
             bRt.anchorMin = new Vector2(0.04f, 1f);
             bRt.anchorMax = new Vector2(0.96f, 1f);
             bRt.pivot = new Vector2(0.5f, 1f);
             bRt.anchoredPosition = new Vector2(0f, -14f);
-            bRt.sizeDelta = new Vector2(0f, 52f);
-            bannerObj.GetComponent<Image>().color = new Color(0.06f, 0.05f, 0.13f, 0.90f);
-            accountHeaderBannerText = UIStyleHelper.CreateTmp(bannerObj.transform, "BannerText", "Connecting...", 18, theme.normalText);
+            bRt.sizeDelta = new Vector2(0f, 56f);
+            Image bannerImg = bannerObj.GetComponent<Image>();
+            bannerImg.color = new Color(0.06f, 0.05f, 0.13f, 0.92f);
+            Button bannerBtn = bannerObj.GetComponent<Button>();
+            bannerBtn.targetGraphic = bannerImg;
+            bannerBtn.onClick.AddListener(() =>
+            {
+                PlayerProfileUI profileUi = PlayerProfileUI.Instance ?? FindAnyObjectByType<PlayerProfileUI>();
+                if (profileUi == null) profileUi = gameObject.AddComponent<PlayerProfileUI>();
+                profileUi.Open(safeAreaRoot);
+            });
+            accountHeaderBannerText = UIStyleHelper.CreateTmp(bannerObj.transform, "BannerText", "Connecting...", 16, theme.normalText);
 
             BuildLoginOverlay(theme, assets);
             BuildCrystalShopOverlay(theme, assets);

@@ -178,8 +178,8 @@ namespace DreamDungeon
             overlayCanvasGroup.interactable = true;
             overlayCanvasGroup.blocksRaycasts = true;
 
-            // SafeArea container for mobile notches & rounded corners
-            GameObject safeObj = new GameObject("SafeAreaRoot", typeof(RectTransform), typeof(SafeAreaController));
+            // SafeArea container for mobile notches & rounded corners (unique name so it never shadows scene SafeAreaRoot)
+            GameObject safeObj = new GameObject("ScreenshotSafeAreaRoot", typeof(RectTransform), typeof(SafeAreaController));
             safeObj.transform.SetParent(canvasObj.transform, false);
             UIStyleHelper.Stretch(safeObj, 0f, 0f, 0f, 0f);
             safeAreaRoot = safeObj.GetComponent<RectTransform>();

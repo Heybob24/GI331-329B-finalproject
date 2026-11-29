@@ -20,9 +20,24 @@ namespace DreamDungeon
         private Button logoutButton;
 
         // Audio & Graphics Settings
-        private TextMeshProUGUI soundToggleLabel;
-        private TextMeshProUGUI musicToggleLabel;
+        private Slider masterVolumeSlider;
+        private Slider musicVolumeSlider;
+        private Slider sfxVolumeSlider;
+        private Slider ambienceVolumeSlider;
+        private TextMeshProUGUI masterVolumeLabel;
+        private TextMeshProUGUI musicVolumeLabel;
+        private TextMeshProUGUI sfxVolumeLabel;
+        private TextMeshProUGUI ambienceVolumeLabel;
+        private TextMeshProUGUI muteToggleLabel;
         private TextMeshProUGUI qualityLabel;
+        private bool suppressSliderEvents;
+
+        // Notification Settings
+        private TextMeshProUGUI notifPushLabel;
+        private TextMeshProUGUI notifAchievementLabel;
+        private TextMeshProUGUI notifEventLabel;
+        private TextMeshProUGUI notifRewardLabel;
+        private TextMeshProUGUI notifPermissionStatusText;
 
         // Account Conflict Dialog (Google already linked to another Player ID)
         private GameObject conflictDialog;
@@ -67,13 +82,18 @@ namespace DreamDungeon
                 settingsOverlay.transform.SetAsLastSibling();
                 if (conflictDialog != null) conflictDialog.SetActive(false);
                 if (logoutConfirmDialog != null) logoutConfirmDialog.SetActive(false);
+                AudioManager.Instance?.PlayUISFX(AudioId.UI_Popup_Open);
                 Refresh();
             }
         }
 
         public void Close()
         {
-            if (settingsOverlay != null) settingsOverlay.SetActive(false);
+            if (settingsOverlay != null && settingsOverlay.activeSelf)
+            {
+                settingsOverlay.SetActive(false);
+                AudioManager.Instance?.PlayUISFX(AudioId.UI_Popup_Close);
+            }
         }
 
         public void Refresh()
@@ -88,7 +108,9 @@ namespace DreamDungeon
                 else
                 {
                     int crystals = CrystalManager.Instance != null ? CrystalManager.Instance.CrystalBalance : profile.crystalBalance;
-                    string shortId = UIStyleHelper.ShortenPlayerId(profile.playerId);
+                    string providerName = AuthenticationManager.Instance != null
+                        ? AuthenticationManager.Instance.GetAccountProviderName()
+                        : profile.GetLoginTypeDisplayName();
                     string googleStatus = profile.IsGoogleLinked
                         ? "<color=#66F088>Linked to Google</color>"
                         : "<color=#FFDC6E>Guest Account (Not Linked)</color>";
@@ -96,11 +118,11 @@ namespace DreamDungeon
                     long rev = PlayerDatabaseManager.Instance?.CurrentData != null ? PlayerDatabaseManager.Instance.CurrentData.revision : 1;
 
                     profileDetailsText.text =
-                        $"<b>Player ID:</b>  {shortId}\n" +
-                        $"<b>Login Provider:</b>  {profile.GetLoginTypeDisplayName()}\n" +
+                        $"<b>Player ID:</b>  {profile.playerId}\n" +
+                        $"<b>Account Provider:</b>  {providerName}\n" +
                         $"<b>Account Status:</b>  {googleStatus}\n" +
                         $"<b>Crystal Balance:</b>  <color=#C47CFF>{crystals:N0}</color>\n" +
-                        $"<b>Cloud Sync:</b>  {syncStr} (Rev {rev})";
+                        $"<b>Cloud Save Status:</b>  {syncStr} (Rev {rev})";
                 }
             }
 
@@ -120,12 +142,20 @@ namespace DreamDungeon
 
         private void RefreshAudioAndQualityLabels()
         {
-            bool soundOn = PlayerPrefs.GetInt(PrefSoundEnabled, 1) == 1;
-            bool musicOn = PlayerPrefs.GetInt(PrefMusicEnabled, 1) == 1;
-            AudioListener.volume = (soundOn || musicOn) ? 1f : 0f;
+            AudioManager audio = AudioManager.EnsureInstance();
+            suppressSliderEvents = true;
+            if (masterVolumeSlider != null) masterVolumeSlider.value = audio.MasterVolume;
+            if (musicVolumeSlider != null) musicVolumeSlider.value = audio.MusicVolume;
+            if (sfxVolumeSlider != null) sfxVolumeSlider.value = audio.SFXVolume;
+            if (ambienceVolumeSlider != null) ambienceVolumeSlider.value = audio.AmbienceVolume;
+            suppressSliderEvents = false;
 
-            if (soundToggleLabel != null) soundToggleLabel.text = soundOn ? "SOUND: ON" : "SOUND: OFF";
-            if (musicToggleLabel != null) musicToggleLabel.text = musicOn ? "MUSIC: ON" : "MUSIC: OFF";
+            if (masterVolumeLabel != null) masterVolumeLabel.text = $"MASTER VOLUME: {Mathf.RoundToInt(audio.MasterVolume * 100f)}%";
+            if (musicVolumeLabel != null) musicVolumeLabel.text = $"MUSIC VOLUME: {Mathf.RoundToInt(audio.MusicVolume * 100f)}%";
+            if (sfxVolumeLabel != null) sfxVolumeLabel.text = $"SFX VOLUME: {Mathf.RoundToInt(audio.SFXVolume * 100f)}%";
+            if (ambienceVolumeLabel != null) ambienceVolumeLabel.text = $"AMBIENCE VOLUME: {Mathf.RoundToInt(audio.AmbienceVolume * 100f)}%";
+            if (muteToggleLabel != null) muteToggleLabel.text = audio.IsMuted ? "MUTE: ON (MUTED)" : "MUTE: OFF";
+
             if (qualityLabel != null)
             {
                 string[] names = QualitySettings.names;
@@ -133,22 +163,96 @@ namespace DreamDungeon
                 string qName = names != null && names.Length > 0 ? names[idx] : "Default";
                 qualityLabel.text = $"GRAPHICS: {qName.ToUpperInvariant()}";
             }
+
+            RefreshNotificationSettingsLabels();
         }
 
-        private void ToggleSound()
+        private void RefreshNotificationSettingsLabels()
         {
-            int next = PlayerPrefs.GetInt(PrefSoundEnabled, 1) == 1 ? 0 : 1;
-            PlayerPrefs.SetInt(PrefSoundEnabled, next);
-            PlayerPrefs.Save();
+            NotificationManager notif = NotificationManager.EnsureInstance();
+            NotificationSettingsData ns = notif.Settings;
+            if (notifPushLabel != null) notifPushLabel.text = ns.pushNotificationsEnabled ? "PUSH: ON" : "PUSH: OFF";
+            if (notifAchievementLabel != null) notifAchievementLabel.text = ns.achievementNotificationsEnabled ? "ACHIEVEMENTS: ON" : "ACHIEVEMENTS: OFF";
+            if (notifEventLabel != null) notifEventLabel.text = ns.eventNotificationsEnabled ? "EVENTS: ON" : "EVENTS: OFF";
+            if (notifRewardLabel != null) notifRewardLabel.text = ns.rewardNotificationsEnabled ? "REWARDS: ON" : "REWARDS: OFF";
+            if (notifPermissionStatusText != null)
+            {
+                notifPermissionStatusText.text = $"Permission: {notif.PermissionStatus}  |  {notif.LastPushStatusDetail}";
+            }
+        }
+
+        private void TogglePushNotifications()
+        {
+            var notif = NotificationManager.EnsureInstance();
+            notif.SetPushNotificationsEnabled(!notif.Settings.pushNotificationsEnabled);
+            RefreshNotificationSettingsLabels();
+        }
+
+        private void ToggleAchievementNotifications()
+        {
+            var notif = NotificationManager.EnsureInstance();
+            notif.SetAchievementNotificationsEnabled(!notif.Settings.achievementNotificationsEnabled);
+            RefreshNotificationSettingsLabels();
+        }
+
+        private void ToggleEventNotifications()
+        {
+            var notif = NotificationManager.EnsureInstance();
+            notif.SetEventNotificationsEnabled(!notif.Settings.eventNotificationsEnabled);
+            RefreshNotificationSettingsLabels();
+        }
+
+        private void ToggleRewardNotifications()
+        {
+            var notif = NotificationManager.EnsureInstance();
+            notif.SetRewardNotificationsEnabled(!notif.Settings.rewardNotificationsEnabled);
+            RefreshNotificationSettingsLabels();
+        }
+
+        private void OnTestNotificationClicked()
+        {
+            string result = NotificationManager.EnsureInstance().TriggerTestNotification();
+            SetFeedback($"<color=#66F088>{result}</color>");
+            RefreshNotificationSettingsLabels();
+        }
+
+        private void OnMasterSliderChanged(float value)
+        {
+            if (suppressSliderEvents) return;
+            AudioManager.EnsureInstance().SetMasterVolume(value);
+            if (masterVolumeLabel != null) masterVolumeLabel.text = $"MASTER VOLUME: {Mathf.RoundToInt(value * 100f)}%";
+        }
+
+        private void OnMusicSliderChanged(float value)
+        {
+            if (suppressSliderEvents) return;
+            AudioManager.EnsureInstance().SetMusicVolume(value);
+            if (musicVolumeLabel != null) musicVolumeLabel.text = $"MUSIC VOLUME: {Mathf.RoundToInt(value * 100f)}%";
+        }
+
+        private void OnSfxSliderChanged(float value)
+        {
+            if (suppressSliderEvents) return;
+            AudioManager.EnsureInstance().SetSFXVolume(value);
+            if (sfxVolumeLabel != null) sfxVolumeLabel.text = $"SFX VOLUME: {Mathf.RoundToInt(value * 100f)}%";
+        }
+
+        private void OnAmbienceSliderChanged(float value)
+        {
+            if (suppressSliderEvents) return;
+            AudioManager.EnsureInstance().SetAmbienceVolume(value);
+            if (ambienceVolumeLabel != null) ambienceVolumeLabel.text = $"AMBIENCE VOLUME: {Mathf.RoundToInt(value * 100f)}%";
+        }
+
+        private void ToggleMute()
+        {
+            AudioManager.EnsureInstance().ToggleMute();
             RefreshAudioAndQualityLabels();
         }
 
-        private void ToggleMusic()
+        private void OnTestSoundClicked()
         {
-            int next = PlayerPrefs.GetInt(PrefMusicEnabled, 1) == 1 ? 0 : 1;
-            PlayerPrefs.SetInt(PrefMusicEnabled, next);
-            PlayerPrefs.Save();
-            RefreshAudioAndQualityLabels();
+            AudioManager.EnsureInstance().PlayTestSound();
         }
 
         private void CycleGraphicsQuality()
@@ -160,6 +264,7 @@ namespace DreamDungeon
                 QualitySettings.SetQualityLevel(next, true);
             }
             RefreshAudioAndQualityLabels();
+            PlayerDatabaseManager.Instance?.RequestAutoSave(captureFromGameSystems: true);
         }
 
         private async void OnLinkGoogleClicked()
@@ -220,6 +325,11 @@ namespace DreamDungeon
             if (PlayerDatabaseManager.Instance == null) return;
             SetFeedback("Synchronizing Cloud Save...");
             DatabaseOperationResult res = await PlayerDatabaseManager.Instance.SaveCurrentPlayerDataAsync(captureFromGameSystems: true);
+            if (!res.Success && res.ErrorCode == AuthErrorCode.StaleRevisionConflict)
+            {
+                SetFeedback("<color=#FFDC6E>Cloud has newer data. Pulling latest Cloud Save...</color>");
+                res = await PlayerDatabaseManager.Instance.PullLatestFromCloudAsync();
+            }
             SetFeedback(res.Success
                 ? $"<color=#66F088>✓ Synced (Rev {res.Data?.revision})</color>"
                 : $"<color=#FF7777>⚠ {res.Message}</color>");
@@ -244,6 +354,8 @@ namespace DreamDungeon
                 await AuthenticationManager.Instance.LogoutAsync(clearCachedSession: true);
             }
             Close();
+            // Return to dedicated LoginScene if included in Build Settings
+            SceneLoader.Load("LoginScene");
         }
 
         private void SetFeedback(string msg)
@@ -283,16 +395,41 @@ namespace DreamDungeon
             cRt.offsetMax = Vector2.zero;
             UIStyleHelper.ApplyGothicPanel(card.GetComponent<Image>());
 
-            GameObject content = new GameObject("SettingsContent", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            content.transform.SetParent(card.transform, false);
-            UIStyleHelper.Stretch(content, 38f, 36f, 38f, 56f);
+            GameObject scrollObj = new GameObject("SettingsScroll", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            scrollObj.transform.SetParent(card.transform, false);
+            UIStyleHelper.Stretch(scrollObj, 34f, 32f, 34f, 48f);
+            scrollObj.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
+
+            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
+            viewport.transform.SetParent(scrollObj.transform, false);
+            UIStyleHelper.Stretch(viewport, 0f, 0f, 0f, 0f);
+            viewport.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.01f);
+            viewport.GetComponent<Mask>().showMaskGraphic = false;
+
+            GameObject content = new GameObject("SettingsContent", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            RectTransform scRt = content.GetComponent<RectTransform>();
+            scRt.anchorMin = new Vector2(0f, 1f);
+            scRt.anchorMax = new Vector2(1f, 1f);
+            scRt.pivot = new Vector2(0.5f, 1f);
+            scRt.offsetMin = Vector2.zero;
+            scRt.offsetMax = Vector2.zero;
             VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
             vlg.spacing = 12f;
+            vlg.padding = new RectOffset(4, 4, 4, 16);
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = scrollObj.GetComponent<ScrollRect>();
+            sr.viewport = viewport.GetComponent<RectTransform>();
+            sr.content = scRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 30f;
 
             // Title
             GameObject titleObj = new GameObject("SettingsTitle", typeof(RectTransform), typeof(LayoutElement));
@@ -323,22 +460,75 @@ namespace DreamDungeon
             logoutButton = UIStyleHelper.CreateThemedButton(content.transform, "LogoutButton", "LOGOUT",
                 theme.danger, 68f, OnLogoutClicked);
 
-            // Audio & Graphics Section
-            GameObject prefRow = new GameObject("AudioGraphicsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            prefRow.transform.SetParent(content.transform, false);
-            prefRow.GetComponent<LayoutElement>().preferredHeight = 64f;
-            HorizontalLayoutGroup pHlg = prefRow.GetComponent<HorizontalLayoutGroup>();
-            pHlg.spacing = 8f;
-            pHlg.childControlWidth = true;
-            pHlg.childControlHeight = true;
-            pHlg.childForceExpandWidth = true;
+            // Audio Settings Section (Master / Music / SFX / Ambience Sliders + Mute + Test Sound)
+            GameObject audioBox = new GameObject("AudioSettingsBox", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            audioBox.transform.SetParent(content.transform, false);
+            audioBox.GetComponent<LayoutElement>().preferredHeight = 322f;
+            audioBox.GetComponent<Image>().color = new Color(0.08f, 0.07f, 0.16f, 0.94f);
+            VerticalLayoutGroup aVlg = audioBox.GetComponent<VerticalLayoutGroup>();
+            aVlg.padding = new RectOffset(18, 18, 12, 12);
+            aVlg.spacing = 8f;
+            aVlg.childControlWidth = true;
+            aVlg.childControlHeight = true;
+            aVlg.childForceExpandWidth = true;
+            aVlg.childForceExpandHeight = false;
 
-            Button sndBtn = UIStyleHelper.CreateThemedButton(prefRow.transform, "SoundBtn", "SOUND: ON", theme.secondaryButton, 62f, ToggleSound);
-            soundToggleLabel = sndBtn.GetComponentInChildren<TextMeshProUGUI>();
-            Button musBtn = UIStyleHelper.CreateThemedButton(prefRow.transform, "MusicBtn", "MUSIC: ON", theme.secondaryButton, 62f, ToggleMusic);
-            musicToggleLabel = musBtn.GetComponentInChildren<TextMeshProUGUI>();
+            masterVolumeSlider = CreateVolumeSliderRow(audioBox.transform, "MasterSlider", "MASTER VOLUME: 85%", theme, out masterVolumeLabel, OnMasterSliderChanged);
+            musicVolumeSlider = CreateVolumeSliderRow(audioBox.transform, "MusicSlider", "MUSIC VOLUME: 55%", theme, out musicVolumeLabel, OnMusicSliderChanged);
+            sfxVolumeSlider = CreateVolumeSliderRow(audioBox.transform, "SfxSlider", "SFX VOLUME: 85%", theme, out sfxVolumeLabel, OnSfxSliderChanged);
+            ambienceVolumeSlider = CreateVolumeSliderRow(audioBox.transform, "AmbienceSlider", "AMBIENCE VOLUME: 45%", theme, out ambienceVolumeLabel, OnAmbienceSliderChanged);
 
-            Button gfxBtn = UIStyleHelper.CreateThemedButton(content.transform, "GraphicsBtn", "GRAPHICS: HIGH", theme.secondaryButton, 62f, CycleGraphicsQuality);
+            GameObject audioActionRow = new GameObject("AudioActionRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            audioActionRow.transform.SetParent(audioBox.transform, false);
+            audioActionRow.GetComponent<LayoutElement>().preferredHeight = 56f;
+            HorizontalLayoutGroup aaHlg = audioActionRow.GetComponent<HorizontalLayoutGroup>();
+            aaHlg.spacing = 10f;
+            aaHlg.childControlWidth = true;
+            aaHlg.childControlHeight = true;
+            aaHlg.childForceExpandWidth = true;
+
+            Button muteBtn = UIStyleHelper.CreateThemedButton(audioActionRow.transform, "MuteToggleBtn", "MUTE: OFF", theme.secondaryButton, 54f, ToggleMute);
+            muteToggleLabel = muteBtn.GetComponentInChildren<TextMeshProUGUI>();
+            UIStyleHelper.CreateThemedButton(audioActionRow.transform, "TestSoundBtn", "TEST SOUND", theme.primaryButton, 54f, OnTestSoundClicked);
+
+            // Notification Settings Section (Push / Achievement / Event / Reward + Test Notification)
+            GameObject notifBox = new GameObject("NotificationSettingsBox", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            notifBox.transform.SetParent(content.transform, false);
+            notifBox.GetComponent<LayoutElement>().preferredHeight = 256f;
+            notifBox.GetComponent<Image>().color = new Color(0.08f, 0.07f, 0.16f, 0.94f);
+            VerticalLayoutGroup nVlg = notifBox.GetComponent<VerticalLayoutGroup>();
+            nVlg.padding = new RectOffset(18, 18, 12, 12);
+            nVlg.spacing = 8f;
+            nVlg.childControlWidth = true;
+            nVlg.childControlHeight = true;
+            nVlg.childForceExpandWidth = true;
+            nVlg.childForceExpandHeight = false;
+
+            GameObject nTitleObj = new GameObject("NotifHeader", typeof(RectTransform), typeof(LayoutElement));
+            nTitleObj.transform.SetParent(notifBox.transform, false);
+            nTitleObj.GetComponent<LayoutElement>().preferredHeight = 28f;
+            UIStyleHelper.CreateTmp(nTitleObj.transform, "Txt", "NOTIFICATION SETTINGS", 20, theme.primaryText, TextAlignmentOptions.Left);
+
+            GameObject nRow1 = CreateNotifButtonRow(notifBox.transform, "NotifRow1", 54f);
+            Button pushBtn = UIStyleHelper.CreateThemedButton(nRow1.transform, "PushNotifBtn", "PUSH: ON", theme.secondaryButton, 52f, TogglePushNotifications);
+            notifPushLabel = pushBtn.GetComponentInChildren<TextMeshProUGUI>();
+            Button achNotifBtn = UIStyleHelper.CreateThemedButton(nRow1.transform, "AchNotifBtn", "ACHIEVEMENTS: ON", theme.secondaryButton, 52f, ToggleAchievementNotifications);
+            notifAchievementLabel = achNotifBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            GameObject nRow2 = CreateNotifButtonRow(notifBox.transform, "NotifRow2", 54f);
+            Button evtNotifBtn = UIStyleHelper.CreateThemedButton(nRow2.transform, "EvtNotifBtn", "EVENTS: ON", theme.secondaryButton, 52f, ToggleEventNotifications);
+            notifEventLabel = evtNotifBtn.GetComponentInChildren<TextMeshProUGUI>();
+            Button rewNotifBtn = UIStyleHelper.CreateThemedButton(nRow2.transform, "RewNotifBtn", "REWARDS: ON", theme.secondaryButton, 52f, ToggleRewardNotifications);
+            notifRewardLabel = rewNotifBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            UIStyleHelper.CreateThemedButton(notifBox.transform, "TestNotifBtn", "TEST NOTIFICATION", theme.primaryButton, 52f, OnTestNotificationClicked);
+
+            GameObject nStatusObj = new GameObject("NotifPermStatus", typeof(RectTransform), typeof(LayoutElement));
+            nStatusObj.transform.SetParent(notifBox.transform, false);
+            nStatusObj.GetComponent<LayoutElement>().preferredHeight = 26f;
+            notifPermissionStatusText = UIStyleHelper.CreateTmp(nStatusObj.transform, "Txt", "Permission: Checking...", 14, theme.mutedText, TextAlignmentOptions.Left, FontStyles.Normal);
+
+            Button gfxBtn = UIStyleHelper.CreateThemedButton(content.transform, "GraphicsBtn", "GRAPHICS: HIGH", theme.secondaryButton, 58f, CycleGraphicsQuality);
             qualityLabel = gfxBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             // Back Button
@@ -446,6 +636,103 @@ namespace DreamDungeon
                 () => logoutConfirmDialog.SetActive(false));
 
             logoutConfirmDialog.SetActive(false);
+        }
+
+        private static Slider CreateVolumeSliderRow(
+            Transform parent,
+            string name,
+            string initialLabel,
+            DreamDungeonUITheme theme,
+            out TextMeshProUGUI labelOut,
+            UnityEngine.Events.UnityAction<float> onValueChanged)
+        {
+            GameObject row = new GameObject(name, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+            row.GetComponent<LayoutElement>().preferredHeight = 54f;
+            VerticalLayoutGroup vlg = row.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 4f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(LayoutElement));
+            lblObj.transform.SetParent(row.transform, false);
+            lblObj.GetComponent<LayoutElement>().preferredHeight = 22f;
+            labelOut = UIStyleHelper.CreateTmp(lblObj.transform, "Txt", initialLabel, 16, theme.normalText, TextAlignmentOptions.Left, FontStyles.Bold);
+            labelOut.textWrappingMode = TextWrappingModes.NoWrap;
+
+            GameObject sliderGo = new GameObject("Slider", typeof(RectTransform), typeof(Slider), typeof(LayoutElement));
+            sliderGo.transform.SetParent(row.transform, false);
+            sliderGo.GetComponent<LayoutElement>().preferredHeight = 26f;
+
+            // Track background
+            GameObject bgGo = new GameObject("Background", typeof(RectTransform), typeof(Image));
+            bgGo.transform.SetParent(sliderGo.transform, false);
+            RectTransform bgRt = bgGo.GetComponent<RectTransform>();
+            bgRt.anchorMin = new Vector2(0f, 0.25f);
+            bgRt.anchorMax = new Vector2(1f, 0.75f);
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+            bgGo.GetComponent<Image>().color = new Color(0.18f, 0.14f, 0.30f, 1f);
+
+            // Fill Area + Fill
+            GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
+            fillArea.transform.SetParent(sliderGo.transform, false);
+            RectTransform faRt = fillArea.GetComponent<RectTransform>();
+            faRt.anchorMin = new Vector2(0f, 0.25f);
+            faRt.anchorMax = new Vector2(1f, 0.75f);
+            faRt.offsetMin = new Vector2(4f, 0f);
+            faRt.offsetMax = new Vector2(-4f, 0f);
+
+            GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fillGo.transform.SetParent(fillArea.transform, false);
+            RectTransform fillRt = fillGo.GetComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+            fillGo.GetComponent<Image>().color = theme.premiumCurrency;
+
+            // Handle Slide Area + Handle
+            GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+            handleArea.transform.SetParent(sliderGo.transform, false);
+            RectTransform haRt = handleArea.GetComponent<RectTransform>();
+            haRt.anchorMin = Vector2.zero;
+            haRt.anchorMax = Vector2.one;
+            haRt.offsetMin = new Vector2(10f, 0f);
+            haRt.offsetMax = new Vector2(-10f, 0f);
+
+            GameObject handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            handleGo.transform.SetParent(handleArea.transform, false);
+            RectTransform hRt = handleGo.GetComponent<RectTransform>();
+            hRt.sizeDelta = new Vector2(24f, 24f);
+            Image hImg = handleGo.GetComponent<Image>();
+            hImg.color = theme.primaryText;
+
+            Slider slider = sliderGo.GetComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.wholeNumbers = false;
+            slider.fillRect = fillRt;
+            slider.handleRect = hRt;
+            slider.targetGraphic = hImg;
+            slider.direction = Slider.Direction.LeftToRight;
+            if (onValueChanged != null) slider.onValueChanged.AddListener(onValueChanged);
+            return slider;
+        }
+
+        private static GameObject CreateNotifButtonRow(Transform parent, string name, float height)
+        {
+            GameObject row = new GameObject(name, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+            row.GetComponent<LayoutElement>().preferredHeight = height;
+            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 10f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            return row;
         }
     }
 }

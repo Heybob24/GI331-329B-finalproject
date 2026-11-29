@@ -287,6 +287,7 @@ namespace DreamDungeon
                         entry.status = QuestStatus.Completed;
                         OnQuestProgressChanged?.Invoke(quest, entry);
                         OnQuestCompleted?.Invoke(quest);
+                        AudioManager.Instance?.PlaySFX(AudioId.Quest_Complete);
 
                         if (quest.questType == QuestType.Main && mainQuestManager != null)
                         {
@@ -437,6 +438,7 @@ namespace DreamDungeon
 
                 message = $"Claimed '{quest.questName}' rewards: +{quest.rewardGold} Gold, +{quest.rewardSoul} Soul, +{quest.rewardDungeonEXP} EXP!";
                 OnQuestRewardClaimed?.Invoke(quest, quest.rewardGold, quest.rewardSoul, quest.rewardDungeonEXP);
+                AudioManager.Instance?.PlayUISFX(AudioId.UI_Reward);
                 OnQuestsUpdated?.Invoke();
                 SaveManager.Instance?.SaveGame();
                 return true;

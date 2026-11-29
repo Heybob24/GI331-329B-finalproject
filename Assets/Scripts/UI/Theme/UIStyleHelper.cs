@@ -86,6 +86,13 @@ namespace DreamDungeon
             Button btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             ApplyButtonStates(btn, customSprite != null ? Color.white : baseColor);
+            btn.onClick.AddListener(() =>
+            {
+                if (btn != null && btn.interactable)
+                {
+                    AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click);
+                }
+            });
             if (onClick != null) btn.onClick.AddListener(onClick);
 
             if (customSprite == null && !string.IsNullOrEmpty(label))

@@ -18,6 +18,7 @@ namespace DreamDungeon
                 string path = SceneUtility.GetScenePathByBuildIndex(i);
                 if (System.IO.Path.GetFileNameWithoutExtension(path) == sceneName)
                 {
+                    Time.timeScale = 1f;
                     SceneManager.LoadScene(sceneName);
                     return true;
                 }

@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6, type: 3}
+  m_Name: AudioLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::DreamDungeon.AudioLibrary
+  audioMixer: {fileID: 0}
+  musicGroup: {fileID: 0}
+  sfxGroup: {fileID: 0}
+  ambienceGroup: {fileID: 0}
+  uiGroup: {fileID: 0}
+  uiButtonClick: {fileID: 8300000, guid: fde1fa93fd282bd48a296de3ee9afa04, type: 3}
+  uiConfirm: {fileID: 8300000, guid: f097b810c297f3c47beed30be20432de, type: 3}
+  uiCancel: {fileID: 8300000, guid: 5a7011a968ab6f94aa6c4aa2c41505ed, type: 3}
+  uiPopupOpen: {fileID: 8300000, guid: 7a0df15090a85a744ab1c07d751175f9, type: 3}
+  uiPopupClose: {fileID: 8300000, guid: 06fd02a54936d10438bc6ed4ec1854cd, type: 3}
+  uiError: {fileID: 8300000, guid: 31fdfbc297c66a0419b14a20376bfe10, type: 3}
+  uiReward: {fileID: 8300000, guid: 6dfe1c07aeba4fa4fba3681ac0c2900c, type: 3}
+  buildRoomPlace: {fileID: 8300000, guid: 88d1c02d3d7f4f14a9bb2db75f9a5b73, type: 3}
+  buildPathPlace: {fileID: 8300000, guid: efe029a69efb2a1469438845e83d6fd5, type: 3}
+  buildRemove: {fileID: 8300000, guid: 53aad293293bda242a70d8c1a08a0fc4, type: 3}
+  buildRotate: {fileID: 8300000, guid: 5c52f881dc209be4883ad527655bc81f, type: 3}
+  buildInvalid: {fileID: 8300000, guid: 8fbe21809a6ee434d932cb263be46654, type: 3}
+  combatSwordSwing: {fileID: 8300000, guid: 444d4024a9803c14eb516002e3991b6c, type: 3}
+  combatHit: {fileID: 8300000, guid: 1a7b0014de69dd049acfbdeba78b9516, type: 3}
+  combatMagicCast: {fileID: 8300000, guid: a96b1357fe12ff54c8a2c37050557d32, type: 3}
+  combatArrowShoot: {fileID: 8300000, guid: ae1edb42aa09ad24e9381f7388a33f81, type: 3}
+  combatExplosion: {fileID: 8300000, guid: 22cccf3d582af924780fa43b2073fdd4, type: 3}
+  monsterDeath: {fileID: 8300000, guid: b23b850a787fa9b448968774657dea62, type: 3}
+  trapTrigger: {fileID: 8300000, guid: c3b584a9d1c144445a1739fc0bbe047a, type: 3}
+  coreDamage: {fileID: 8300000, guid: d5ccc3f07c3c72c4ca5b629b169d1f54, type: 3}
+  waveStart: {fileID: 8300000, guid: 5d59244d2aaae8f4f91f05ae69b61f1d, type: 3}
+  victory: {fileID: 8300000, guid: 87524f57d4c95f6448c6cb2d903ce3d7, type: 3}
+  defeat: {fileID: 8300000, guid: eb182991b14bff44dbb77f9f863573a2, type: 3}
+  currencyCrystalCollect: {fileID: 8300000, guid: ce74e5beca63e9342a6cf32933ead511, type: 3}
+  currencyGoldCollect: {fileID: 8300000, guid: 1f0fdb3ac06139049984646fa30c7213, type: 3}
+  shopPurchaseSuccess: {fileID: 8300000, guid: bfdda853efff5914d9e28286a7121260, type: 3}
+  shopPurchaseFailed: {fileID: 8300000, guid: b588f843d2e921e44816369022a04f68, type: 3}
+  questComplete: {fileID: 8300000, guid: 14c24a2057b52c745a2a25533d99adcd, type: 3}
+  bgmMainMenu: {fileID: 8300000, guid: 4f3e3660182e2a841a39fd6144d17e36, type: 3}
+  bgmDungeonBuilder: {fileID: 8300000, guid: 5390a2dbe6e47a14c9442ec83c7dbf5b, type: 3}
+  bgmBattleAutoCombat: {fileID: 8300000, guid: 331e474ccbc5f224b9678f0b50fa8621, type: 3}
+  bgmVictoryTheme: {fileID: 8300000, guid: 604e5f0b330e8624d89c24121e729022, type: 3}
+  bgmDefeatTheme: {fileID: 8300000, guid: 0eb6836b3cc5d27488e7613c70a90efe, type: 3}
+  ambienceDungeonWind: {fileID: 8300000, guid: 3bee3e3cc09d07e43ae1329691fa6288, type: 3}
+  ambienceCaveDrone: {fileID: 8300000, guid: 5c265f7ce8789164fa82d91f6e94faac, type: 3}
+  ambienceMagicPortal: {fileID: 8300000, guid: e238df328b728bf4eaf0b03a58abac35, type: 3}
+  ambienceBattlefield: {fileID: 8300000, guid: 48fb481958b85104a8cdec2a32ed0025, type: 3}

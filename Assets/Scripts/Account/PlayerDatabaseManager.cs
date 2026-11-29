@@ -25,13 +25,20 @@ namespace DreamDungeon
         private const string CloudKeyCurrency = "dd_currency_data";
         private const string CloudKeyDungeon = "dd_dungeon_data";
         private const string CloudKeyProgression = "dd_progression_data";
+        private const string CloudKeyStatistics = "dd_statistics_data";
+        private const string CloudKeySettings = "dd_settings_data";
+        private const string CloudKeyNotifications = "dd_notification_data";
         private const string CloudKeyPurchases = "dd_purchase_history";
         private const string CloudKeyMeta = "dd_meta_revision";
+
+        private const string PrefSoundEnabled = "DD_Setting_Sound";
+        private const string PrefMusicEnabled = "DD_Setting_Music";
+        private const int MaxCloudRetries = 3;
 
         [Serializable]
         private sealed class MetaRevisionRecord
         {
-            public int schemaVersion = 1;
+            public int schemaVersion = 2;
             public long revision = 1;
             public long lastModifiedTimestampUtc = 0;
             public string lastDeviceId = string.Empty;
@@ -46,6 +53,8 @@ namespace DreamDungeon
         private PlayerDataModel currentPlayerData;
         private DataSyncState syncState = DataSyncState.Idle;
         private bool isBusy;
+        private bool pendingAutoSave;
+        private bool pendingAutoSaveCapture = true;
         private string simulatedOfflineReason = string.Empty;
 
         public PlayerDataModel CurrentData => currentPlayerData;
@@ -97,6 +106,69 @@ namespace DreamDungeon
             SetSyncState(DataSyncState.Idle, "Signed out.");
         }
 
+        public void RequestAutoSave(bool captureFromGameSystems = true)
+        {
+            if (currentPlayerData == null || string.IsNullOrWhiteSpace(currentPlayerData.accountData?.playerId))
+                return;
+
+            if (isBusy)
+            {
+                pendingAutoSave = true;
+                pendingAutoSaveCapture = pendingAutoSaveCapture || captureFromGameSystems;
+                return;
+            }
+
+            _ = SaveCurrentPlayerDataAsync(captureFromGameSystems);
+        }
+
+        public async Task<DatabaseOperationResult> UpdatePlayerNameAsync(string newName)
+        {
+            if (currentPlayerData?.accountData == null)
+            {
+                return new DatabaseOperationResult { Success = false, ErrorCode = AuthErrorCode.CloudSaveFailed, Message = "No active profile." };
+            }
+
+            string clean = string.IsNullOrWhiteSpace(newName) ? string.Empty : newName.Trim();
+            if (clean.Length < 2 || clean.Length > 24)
+            {
+                return new DatabaseOperationResult { Success = false, ErrorCode = AuthErrorCode.CloudSaveFailed, Message = "Player Name must be 2–24 characters." };
+            }
+
+            currentPlayerData.accountData.playerName = clean;
+            if (AuthenticationManager.Instance?.ActiveProfile != null)
+            {
+                AuthenticationManager.Instance.ActiveProfile.playerName = clean;
+            }
+
+            return await SaveCurrentPlayerDataAsync(captureFromGameSystems: false);
+        }
+
+        public async Task<DatabaseOperationResult> UpdatePlayerAvatarAsync(int avatarId)
+        {
+            if (currentPlayerData?.accountData == null)
+            {
+                return new DatabaseOperationResult { Success = false, ErrorCode = AuthErrorCode.CloudSaveFailed, Message = "No active profile." };
+            }
+
+            currentPlayerData.accountData.avatarId = Mathf.Max(0, avatarId);
+            if (AuthenticationManager.Instance?.ActiveProfile != null)
+            {
+                AuthenticationManager.Instance.ActiveProfile.avatarId = currentPlayerData.accountData.avatarId;
+            }
+
+            return await SaveCurrentPlayerDataAsync(captureFromGameSystems: false);
+        }
+
+        public async Task<DatabaseOperationResult> PullLatestFromCloudAsync()
+        {
+            if (currentPlayerData?.accountData == null || string.IsNullOrWhiteSpace(currentPlayerData.accountData.playerId))
+            {
+                return new DatabaseOperationResult { Success = false, ErrorCode = AuthErrorCode.PlayerDataLoadFailed, Message = "No signed-in account." };
+            }
+
+            return await LoadOrCreatePlayerDataAsync(currentPlayerData.ToProfile());
+        }
+
         public async Task<DatabaseOperationResult> LoadOrCreatePlayerDataAsync(PlayerProfile profile)
         {
             if (profile == null || string.IsNullOrWhiteSpace(profile.playerId))
@@ -135,12 +207,12 @@ namespace DreamDungeon
 
             try
             {
-                PlayerDataModel loaded = await LoadFromBackendAsync(profile.playerId);
+                PlayerDataModel loaded = await LoadFromBackendWithRetryAsync(profile.playerId);
                 if (loaded == null)
                 {
                     loaded = PlayerDataModel.CreateInitial(profile, SystemInfo.deviceUniqueIdentifier);
                     CaptureActiveGameStateIntoModel(loaded);
-                    bool savedInitial = await SaveToBackendAsync(loaded);
+                    bool savedInitial = await SaveToBackendWithRetryAsync(loaded);
                     if (!savedInitial)
                     {
                         SetSyncState(DataSyncState.Error, "Failed to initialize cloud profile.");
@@ -154,6 +226,10 @@ namespace DreamDungeon
                 }
                 else
                 {
+                    // Ensure newer schema sub-objects exist for legacy v1 records
+                    if (loaded.statisticsData == null) loaded.statisticsData = new PlayerStatisticsRecord();
+                    if (loaded.settingsData == null) loaded.settingsData = new GameSettingsRecord();
+
                     // Refresh last login timestamp while preserving existing player identity and progress
                     loaded.accountData.lastLoginUtc = DateTime.UtcNow.ToString("o");
                     if (profile.loginType == AuthLoginType.Google || profile.loginType == AuthLoginType.GoogleLinked)
@@ -190,6 +266,7 @@ namespace DreamDungeon
             finally
             {
                 isBusy = false;
+                FlushPendingAutoSaveIfNeeded();
             }
         }
 
@@ -218,11 +295,13 @@ namespace DreamDungeon
 
             if (isBusy)
             {
+                pendingAutoSave = true;
+                pendingAutoSaveCapture = pendingAutoSaveCapture || captureFromGameSystems;
                 return new DatabaseOperationResult
                 {
                     Success = false,
                     ErrorCode = AuthErrorCode.CloudSaveFailed,
-                    Message = "Sync already in progress. Duplicate save prevented."
+                    Message = "Sync already in progress. Queued next save automatically."
                 };
             }
 
@@ -236,7 +315,7 @@ namespace DreamDungeon
                 // Revision check: prevent stale local data from overwriting newer server data
                 if (!allowOverwriteOnConflict)
                 {
-                    PlayerDataModel serverLatest = await LoadFromBackendAsync(playerId);
+                    PlayerDataModel serverLatest = await LoadFromBackendWithRetryAsync(playerId);
                     if (serverLatest != null && serverLatest.revision > currentPlayerData.revision)
                     {
                         SetSyncState(DataSyncState.Conflict, $"Server has newer revision ({serverLatest.revision} > {currentPlayerData.revision}).");
@@ -255,11 +334,12 @@ namespace DreamDungeon
                     CaptureActiveGameStateIntoModel(currentPlayerData);
                 }
 
+                currentPlayerData.schemaVersion = 2;
                 currentPlayerData.revision++;
                 currentPlayerData.lastModifiedTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 currentPlayerData.lastDeviceId = SystemInfo.deviceUniqueIdentifier;
 
-                bool ok = await SaveToBackendAsync(currentPlayerData);
+                bool ok = await SaveToBackendWithRetryAsync(currentPlayerData);
                 if (!ok)
                 {
                     currentPlayerData.revision = Math.Max(1, currentPlayerData.revision - 1);
@@ -297,7 +377,17 @@ namespace DreamDungeon
             finally
             {
                 isBusy = false;
+                FlushPendingAutoSaveIfNeeded();
             }
+        }
+
+        private void FlushPendingAutoSaveIfNeeded()
+        {
+            if (!pendingAutoSave || currentPlayerData == null || !HasNetworkConnection()) return;
+            bool capture = pendingAutoSaveCapture;
+            pendingAutoSave = false;
+            pendingAutoSaveCapture = false;
+            _ = SaveCurrentPlayerDataAsync(capture);
         }
 
         public async Task<DatabaseOperationResult> DeletePlayerDataAsync(string playerId)
@@ -354,6 +444,8 @@ namespace DreamDungeon
             if (model.currencyData == null) model.currencyData = new CurrencyDataRecord();
             if (model.dungeonData == null) model.dungeonData = new DungeonDataRecord();
             if (model.progressionData == null) model.progressionData = new ProgressionDataRecord();
+            if (model.statisticsData == null) model.statisticsData = new PlayerStatisticsRecord();
+            if (model.settingsData == null) model.settingsData = new GameSettingsRecord();
 
             if (CurrencyManager.Instance != null)
             {
@@ -368,9 +460,38 @@ namespace DreamDungeon
 
             if (DungeonProgressionManager.Instance != null)
             {
-                model.dungeonData.dungeonLevel = DungeonProgressionManager.Instance.CurrentLevel;
-                model.progressionData.playerLevel = DungeonProgressionManager.Instance.CurrentLevel;
-                model.progressionData.exp = DungeonProgressionManager.Instance.CurrentExp;
+                var progData = DungeonProgressionManager.Instance.ExportData();
+                model.dungeonData.dungeonLevel = progData.dungeonLevel;
+                model.progressionData.playerLevel = progData.dungeonLevel;
+                model.progressionData.exp = progData.currentExp;
+                model.progressionData.dungeonProgressionJson = JsonUtility.ToJson(progData, false);
+                model.progressionData.unlockedMonsters = new List<string>(progData.unlockedMonsterIds);
+                model.progressionData.unlockedTraps = new List<string>(progData.unlockedTrapIds);
+                model.dungeonData.unlockedRooms = new List<string>(progData.unlockedRoomIds);
+
+                model.statisticsData.totalRaids = progData.totalRaids;
+                model.statisticsData.totalVictories = progData.totalVictories;
+                model.statisticsData.totalDefeats = progData.totalDefeats;
+                model.statisticsData.totalBossesDefeated = progData.totalBossesDefeated;
+                model.statisticsData.highestWaveCleared = progData.highestWaveCleared;
+                model.statisticsData.totalExpEarned = progData.totalExpEarned;
+            }
+
+            // Capture Game Settings (Audio & Graphics)
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.WriteToGameSettings(model.settingsData);
+            }
+            else
+            {
+                model.settingsData.soundEnabled = PlayerPrefs.GetInt(PrefSoundEnabled, 1) == 1;
+                model.settingsData.musicEnabled = PlayerPrefs.GetInt(PrefMusicEnabled, 1) == 1;
+            }
+            model.settingsData.graphicsQualityIndex = QualitySettings.GetQualityLevel();
+
+            if (NotificationManager.Instance != null)
+            {
+                model.notificationData = NotificationManager.Instance.ExportSaveData();
             }
 
             if (DungeonCoreUpgradeManager.Instance != null)
@@ -444,7 +565,56 @@ namespace DreamDungeon
             {
                 CurrencyManager.Instance.SetGold(model.currencyData.gold);
                 CurrencyManager.Instance.SetSoul(model.currencyData.soul);
-                CurrencyManager.Instance.SetCrystal(model.currencyData.crystalBalance);
+                CurrencyManager.Instance.SyncAuthoritativeCrystal(model.currencyData.crystalBalance);
+            }
+
+            if (DungeonProgressionManager.Instance != null && model.progressionData != null)
+            {
+                DungeonProgressionData progData = null;
+                if (!string.IsNullOrEmpty(model.progressionData.dungeonProgressionJson))
+                {
+                    progData = JsonUtility.FromJson<DungeonProgressionData>(model.progressionData.dungeonProgressionJson);
+                }
+                if (progData == null)
+                {
+                    progData = new DungeonProgressionData
+                    {
+                        dungeonLevel = Mathf.Max(1, model.progressionData.playerLevel),
+                        currentExp = Mathf.Max(0, model.progressionData.exp),
+                        totalExpEarned = model.statisticsData != null ? model.statisticsData.totalExpEarned : 0,
+                        totalRaids = model.statisticsData != null ? model.statisticsData.totalRaids : 0,
+                        totalVictories = model.statisticsData != null ? model.statisticsData.totalVictories : 0,
+                        totalDefeats = model.statisticsData != null ? model.statisticsData.totalDefeats : 0,
+                        totalBossesDefeated = model.statisticsData != null ? model.statisticsData.totalBossesDefeated : 0,
+                        highestWaveCleared = model.statisticsData != null ? model.statisticsData.highestWaveCleared : 0
+                    };
+                }
+                DungeonProgressionManager.Instance.ImportData(progData);
+            }
+
+            if (model.settingsData != null)
+            {
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.ApplyFromGameSettings(model.settingsData);
+                }
+                else
+                {
+                    PlayerPrefs.SetInt(PrefSoundEnabled, model.settingsData.soundEnabled ? 1 : 0);
+                    PlayerPrefs.SetInt(PrefMusicEnabled, model.settingsData.musicEnabled ? 1 : 0);
+                    AudioListener.volume = (model.settingsData.soundEnabled || model.settingsData.musicEnabled) ? 1f : 0f;
+                }
+                if (model.settingsData.graphicsQualityIndex >= 0 &&
+                    QualitySettings.names != null &&
+                    model.settingsData.graphicsQualityIndex < QualitySettings.names.Length)
+                {
+                    QualitySettings.SetQualityLevel(model.settingsData.graphicsQualityIndex, true);
+                }
+            }
+
+            if (model.notificationData != null && NotificationManager.Instance != null)
+            {
+                NotificationManager.Instance.ImportSaveData(model.notificationData);
             }
 
             if (DungeonCoreUpgradeManager.Instance != null && model.dungeonData != null)
@@ -491,13 +661,57 @@ namespace DreamDungeon
             }
         }
 
+        private async Task<PlayerDataModel> LoadFromBackendWithRetryAsync(string playerId)
+        {
+            Exception lastEx = null;
+            for (int attempt = 0; attempt < MaxCloudRetries; attempt++)
+            {
+                try
+                {
+                    return await LoadFromBackendAsync(playerId);
+                }
+                catch (Exception ex)
+                {
+                    lastEx = ex;
+                    if (attempt + 1 < MaxCloudRetries && HasNetworkConnection())
+                    {
+                        await Task.Delay(400 * (1 << attempt));
+                    }
+                }
+            }
+            throw lastEx ?? new Exception("Cloud Save Load failed after retries.");
+        }
+
+        private async Task<bool> SaveToBackendWithRetryAsync(PlayerDataModel model)
+        {
+            Exception lastEx = null;
+            for (int attempt = 0; attempt < MaxCloudRetries; attempt++)
+            {
+                try
+                {
+                    return await SaveToBackendAsync(model);
+                }
+                catch (Exception ex)
+                {
+                    lastEx = ex;
+                    if (attempt + 1 < MaxCloudRetries && HasNetworkConnection())
+                    {
+                        await Task.Delay(400 * (1 << attempt));
+                    }
+                }
+            }
+            if (lastEx != null) throw lastEx;
+            return false;
+        }
+
         private async Task<PlayerDataModel> LoadFromBackendAsync(string playerId)
         {
 #if UGS_CLOUDSAVE_ENABLED
             var keys = new HashSet<string>
             {
                 CloudKeyMeta, CloudKeyAccount, CloudKeyCurrency,
-                CloudKeyDungeon, CloudKeyProgression, CloudKeyPurchases
+                CloudKeyDungeon, CloudKeyProgression, CloudKeyStatistics,
+                CloudKeySettings, CloudKeyNotifications, CloudKeyPurchases
             };
             var results = await CloudSaveService.Instance.Data.Player.LoadAsync(keys);
             if (results == null || results.Count == 0 || !results.ContainsKey(CloudKeyAccount))
@@ -525,6 +739,12 @@ namespace DreamDungeon
                 model.dungeonData = JsonUtility.FromJson<DungeonDataRecord>(dunItem.Value.GetAsString()) ?? new DungeonDataRecord();
             if (results.TryGetValue(CloudKeyProgression, out var progItem))
                 model.progressionData = JsonUtility.FromJson<ProgressionDataRecord>(progItem.Value.GetAsString()) ?? new ProgressionDataRecord();
+            if (results.TryGetValue(CloudKeyStatistics, out var statItem))
+                model.statisticsData = JsonUtility.FromJson<PlayerStatisticsRecord>(statItem.Value.GetAsString()) ?? new PlayerStatisticsRecord();
+            if (results.TryGetValue(CloudKeySettings, out var setItem))
+                model.settingsData = JsonUtility.FromJson<GameSettingsRecord>(setItem.Value.GetAsString()) ?? new GameSettingsRecord();
+            if (results.TryGetValue(CloudKeyNotifications, out var notifItem))
+                model.notificationData = JsonUtility.FromJson<NotificationSaveContainer>(notifItem.Value.GetAsString()) ?? new NotificationSaveContainer();
             if (results.TryGetValue(CloudKeyPurchases, out var purItem))
             {
                 var wrap = JsonUtility.FromJson<PurchaseListWrapper>(purItem.Value.GetAsString());
@@ -558,6 +778,9 @@ namespace DreamDungeon
                 { CloudKeyCurrency, JsonUtility.ToJson(model.currencyData, false) },
                 { CloudKeyDungeon, JsonUtility.ToJson(model.dungeonData, false) },
                 { CloudKeyProgression, JsonUtility.ToJson(model.progressionData, false) },
+                { CloudKeyStatistics, JsonUtility.ToJson(model.statisticsData ?? new PlayerStatisticsRecord(), false) },
+                { CloudKeySettings, JsonUtility.ToJson(model.settingsData ?? new GameSettingsRecord(), false) },
+                { CloudKeyNotifications, JsonUtility.ToJson(model.notificationData ?? new NotificationSaveContainer(), false) },
                 { CloudKeyPurchases, JsonUtility.ToJson(new PurchaseListWrapper { items = model.purchaseHistory }, false) }
             };
             await CloudSaveService.Instance.Data.Player.SaveAsync(payload);
@@ -575,7 +798,7 @@ namespace DreamDungeon
         private async Task DeleteFromBackendAsync(string playerId)
         {
 #if UGS_CLOUDSAVE_ENABLED
-            await CloudSaveService.Instance.Data.Player.DeleteAllAsync();
+            await CloudSaveService.Instance.Data.Player.DeleteAllAsync(new Unity.Services.CloudSave.Models.Data.Player.DeleteAllOptions());
 #else
             await Task.Yield();
             string path = GetLocalCloudFilePath(playerId);

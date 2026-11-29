@@ -37,12 +37,17 @@ namespace DreamDungeon
 
         public void AddGold(int amount) => TryAdd(amount, 0, 0, out _);
         public void AddSoul(int amount) => TryAdd(0, amount, 0, out _);
-        public void AddCrystal(int amount) => TryAdd(0, 0, amount, out _);
         public bool TrySpendGold(int amount) => TrySpend(amount, 0, 0, out _);
         public bool TrySpendSoul(int amount) => TrySpend(0, amount, 0, out _);
         public void SetGold(int val) { gold = Mathf.Max(0, val); CurrencyChanged?.Invoke(gold, soul, crystal); }
         public void SetSoul(int val) { soul = Mathf.Max(0, val); CurrencyChanged?.Invoke(gold, soul, crystal); }
-        public void SetCrystal(int val) { crystal = Mathf.Max(0, val); CurrencyChanged?.Invoke(gold, soul, crystal); }
+        internal void SetCrystal(int val) { SyncAuthoritativeCrystal(val); }
+
+        internal void SyncAuthoritativeCrystal(int val)
+        {
+            crystal = Mathf.Max(0, val);
+            CurrencyChanged?.Invoke(gold, soul, crystal);
+        }
         public void ResetCurrencies() { gold = 1000; soul = 200; crystal = 0; CurrencyChanged?.Invoke(gold, soul, crystal); }
         public void ResetToInitial(int initialGold = 1000, int initialSoul = 0, int initialCrystal = 0)
         {
@@ -78,6 +83,7 @@ namespace DreamDungeon
 
             if (crystalCost > 0)
             {
+                CrystalManager.Instance?.RecordGameplaySpend(crystalCost);
                 AnalyticsManager.Instance?.TrackCrystalSpent(
                     crystalCost,
                     string.IsNullOrWhiteSpace(itemId) ? "shop_item" : itemId,
@@ -96,13 +102,20 @@ namespace DreamDungeon
                 error = "Currency amounts cannot be negative.";
                 return false;
             }
+            if (crystalAmount > 0)
+            {
+                // Security: prevent client code from arbitrarily adding Crystals
+                error = "Crystals cannot be added directly from client gameplay; use CrystalTransactionManager.";
+                Debug.LogWarning("[CurrencyManager] Blocked direct client-side Crystal addition.");
+                return false;
+            }
             gold = (int)Math.Min(int.MaxValue, (long)gold + goldAmount);
             soul = (int)Math.Min(int.MaxValue, (long)soul + soulAmount);
-            crystal = (int)Math.Min(int.MaxValue, (long)crystal + crystalAmount);
             CurrencyChanged?.Invoke(gold, soul, crystal);
-            if (goldAmount > 0 || soulAmount > 0 || crystalAmount > 0)
+            if (goldAmount > 0 || soulAmount > 0)
             {
-                CurrencyAdded?.Invoke(goldAmount, soulAmount, crystalAmount);
+                if (goldAmount > 0) AudioManager.Instance?.PlaySFX(AudioId.Currency_Gold_Collect);
+                CurrencyAdded?.Invoke(goldAmount, soulAmount, 0);
             }
             error = string.Empty;
             return true;

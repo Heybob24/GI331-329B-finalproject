@@ -147,7 +147,9 @@ namespace DreamDungeon
             attackCooldown = 1f / Mathf.Max(0.01f, attackSpeed);
             int damage = DamageCalculator.Calculate(attackStat, target.Defense);
             var info = new DamageInfo(damage, this, CombatTeam.Monster);
+            AudioManager.Instance?.PlaySFX(AudioId.Combat_Sword_Swing, 0.9f, 0.08f);
             target.TakeDamage(info);
+            AudioManager.Instance?.PlaySFX(AudioId.Combat_Hit, 0.85f, 0.06f);
             if (animator != null && animator.runtimeAnimatorController != null)
             {
                 animator.SetTrigger("Attack");
@@ -179,6 +181,7 @@ namespace DreamDungeon
 
         private void Die()
         {
+            AudioManager.Instance?.PlaySFX(AudioId.Monster_Death, 1f, 0.05f);
             Died?.Invoke(this);
             if (animator != null && animator.runtimeAnimatorController != null && gameObject.activeInHierarchy)
             {

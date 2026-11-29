@@ -9,21 +9,21 @@ namespace DreamDungeon
         private Button worldMapButton;
         private Button nextStageButton;
 
-        public void AttachToResultPanel(BattleManager manager, Transform resultPanelTransform)
+        public void AttachToResultPanel(BattleManager manager, Transform campaignActionRowTransform)
         {
             battleManager = manager;
-            if (resultPanelTransform == null) return;
+            if (campaignActionRowTransform == null) return;
 
             if (worldMapButton == null)
             {
-                worldMapButton = CreateActionButton(resultPanelTransform, "ReturnWorldMapButton", "RETURN TO WORLD MAP",
-                    new Vector2(-205f, -310f), new Vector2(380f, 82f), new Color(0.20f, 0.34f, 0.48f), OnReturnToWorldMap);
+                worldMapButton = CreateLayoutActionButton(campaignActionRowTransform, "ReturnWorldMapButton", "WORLD MAP",
+                    new Color(0.20f, 0.36f, 0.54f), OnReturnToWorldMap);
             }
 
             if (nextStageButton == null)
             {
-                nextStageButton = CreateActionButton(resultPanelTransform, "NextStageButton", "NEXT STAGE",
-                    new Vector2(205f, -310f), new Vector2(380f, 82f), new Color(0.22f, 0.56f, 0.34f), OnNextStage);
+                nextStageButton = CreateLayoutActionButton(campaignActionRowTransform, "NextStageButton", "NEXT STAGE",
+                    new Color(0.18f, 0.56f, 0.34f), OnNextStage);
             }
         }
 
@@ -65,24 +65,38 @@ namespace DreamDungeon
                     : $"Defeated on Wave {wave}\nAdventurers Defeated: {defeated}\nCore Destroyed";
             }
 
-            string regionStr = !string.IsNullOrEmpty(BattleSession.RegionId) ? BattleSession.RegionId : "forgotten_forest";
-            string stageStr = !string.IsNullOrEmpty(BattleSession.StageId) ? BattleSession.StageId : "forest_stage_1";
+            string regionStr = FormatReadableId(!string.IsNullOrEmpty(BattleSession.RegionId) ? BattleSession.RegionId : "forgotten_forest");
+            string stageStr = FormatReadableId(!string.IsNullOrEmpty(BattleSession.StageId) ? BattleSession.StageId : "forest_stage_1");
             string diffStr = BattleSession.Difficulty.ToString();
             string bossStr = !string.IsNullOrEmpty(BattleSession.StageBossId)
-                ? (victory ? $"Boss Defeated: {BattleSession.StageBossId}" : $"Boss Encounter: {BattleSession.StageBossId}")
+                ? (victory ? $"Boss Defeated: {FormatReadableId(BattleSession.StageBossId)}" : $"Boss Encounter: {FormatReadableId(BattleSession.StageBossId)}")
                 : "Boss: None";
             string clearBadges = "";
             if (victory)
             {
-                string fc = BattleSession.IsFirstClearResult ? "[FIRST CLEAR!] " : "[REPLAY CLEAR] ";
-                string pc = BattleSession.IsPerfectClearResult ? "[PERFECT CLEAR ★]" : "";
-                clearBadges = $"\n{fc}{pc}";
+                string fc = BattleSession.IsFirstClearResult ? "[FIRST CLEAR] " : "[REPLAY CLEAR] ";
+                string pc = BattleSession.IsPerfectClearResult ? "[PERFECT CLEAR]" : "";
+                clearBadges = $"\n<color=#FFD966>{fc}{pc}</color>";
             }
 
-            return $"Region: {regionStr}   •   Stage: {stageStr}\n" +
-                   $"Difficulty: {diffStr}   •   Wave Reached: {wave}\n" +
-                   $"Adventurers Defeated: {defeated}   •   {bossStr}\n" +
+            return $"Region: {regionStr}  |  Stage: {stageStr}\n" +
+                   $"Difficulty: {diffStr}  |  Wave Reached: {wave}\n" +
+                   $"Adventurers Defeated: {defeated}  |  {bossStr}\n" +
                    $"Core HP Remaining: {coreHp} HP{clearBadges}";
+        }
+
+        private static string FormatReadableId(string rawId)
+        {
+            if (string.IsNullOrWhiteSpace(rawId)) return "Unknown";
+            string[] parts = rawId.Split('_');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].Length > 0)
+                {
+                    parts[i] = char.ToUpperInvariant(parts[i][0]) + (parts[i].Length > 1 ? parts[i].Substring(1) : string.Empty);
+                }
+            }
+            return string.Join(" ", parts);
         }
 
         public void RefreshButtonStates(bool victory)
@@ -117,6 +131,7 @@ namespace DreamDungeon
 
         private void OnReturnToWorldMap()
         {
+            AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click);
             if (BattleSession.IsEndlessBattle)
             {
                 battleManager?.ReturnToEndlessMenu();
@@ -132,17 +147,42 @@ namespace DreamDungeon
 
         private void OnNextStage()
         {
+            AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click);
             string nextId = GetNextStageId();
             battleManager?.ReturnToWorldMap(nextId);
         }
 
-        private static Button CreateActionButton(Transform parent, string name, string label,
-            Vector2 anchoredPos, Vector2 size, Color color, UnityEngine.Events.UnityAction action)
+        private static Button CreateLayoutActionButton(Transform parent, string name, string label, Color color, UnityEngine.Events.UnityAction action)
         {
-            RectTransform rt = RoomUIFactory.CreatePanel(parent, name, color, anchoredPos, size);
-            Button btn = rt.gameObject.AddComponent<Button>();
-            btn.onClick.AddListener(action);
-            RoomUIFactory.CreateText(rt, name + "Label", label, 21, Vector2.zero, size - new Vector2(16f, 10f), Color.white);
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            le.flexibleWidth = 1f;
+            le.preferredHeight = 76f;
+
+            Image img = go.GetComponent<Image>();
+            img.color = color;
+
+            Button btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.colors = UIThemeManager.Theme.BuildButtonColors(color);
+            if (action != null) btn.onClick.AddListener(action);
+
+            GameObject lblGo = new GameObject(name + "Label", typeof(RectTransform), typeof(Text));
+            lblGo.transform.SetParent(go.transform, false);
+            RectTransform lRt = lblGo.GetComponent<RectTransform>();
+            lRt.anchorMin = Vector2.zero;
+            lRt.anchorMax = Vector2.one;
+            lRt.offsetMin = new Vector2(10f, 4f);
+            lRt.offsetMax = new Vector2(-10f, -4f);
+
+            Text txt = lblGo.GetComponent<Text>();
+            txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.text = label;
+            txt.fontSize = 22;
+            txt.fontStyle = FontStyle.Bold;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = Color.white;
             return btn;
         }
     }

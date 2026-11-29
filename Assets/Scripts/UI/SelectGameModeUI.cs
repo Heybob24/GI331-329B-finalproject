@@ -168,7 +168,7 @@ namespace DreamDungeon
             overlayRt.anchorMax = Vector2.one;
             overlayRt.offsetMin = Vector2.zero;
             overlayRt.offsetMax = Vector2.zero;
-            overlayObj.GetComponent<Image>().color = new Color(0.04f, 0.04f, 0.09f, 0.99f);
+            overlayObj.GetComponent<Image>().color = new Color(0.04f, 0.04f, 0.09f, 1f);
             rootOverlay = overlayObj;
 
             // Decorative Purple Banners (Left & Right)
@@ -356,38 +356,43 @@ namespace DreamDungeon
                 artImg.color = new Color(0.14f, 0.12f, 0.22f, 1f);
             }
 
-            // Live Progress Strip (overlays cleanly above the Play button area)
+            // Live Progress Strip (cleanly positioned at top of card so it never overlaps subtitle or PLAY button)
             GameObject progObj = new GameObject("ProgressStrip", typeof(RectTransform), typeof(Image));
             progObj.transform.SetParent(cardRoot.transform, false);
             RectTransform progRt = progObj.GetComponent<RectTransform>();
-            progRt.anchorMin = new Vector2(0.08f, 0.19f);
-            progRt.anchorMax = new Vector2(0.92f, 0.265f);
+            progRt.anchorMin = new Vector2(0.11f, 0.905f);
+            progRt.anchorMax = new Vector2(0.89f, 0.975f);
             progRt.offsetMin = Vector2.zero;
             progRt.offsetMax = Vector2.zero;
-            progObj.GetComponent<Image>().color = new Color(0.05f, 0.05f, 0.11f, 0.90f);
+            progObj.GetComponent<Image>().color = new Color(0.05f, 0.04f, 0.12f, 0.92f);
 
             GameObject progTxtObj = new GameObject("ProgressText", typeof(RectTransform), typeof(TextMeshProUGUI));
             progTxtObj.transform.SetParent(progObj.transform, false);
             Stretch(progTxtObj, 8f, 2f, 8f, 2f);
             TextMeshProUGUI progTmp = progTxtObj.GetComponent<TextMeshProUGUI>();
-            progTmp.fontSize = 18;
+            progTmp.fontSize = 16;
             progTmp.fontStyle = FontStyles.Bold;
             progTmp.color = new Color(0.98f, 0.86f, 0.50f);
             progTmp.alignment = TextAlignmentOptions.Center;
             progTmp.enableAutoSizing = true;
-            progTmp.fontSizeMin = 13;
-            progTmp.fontSizeMax = 18;
+            progTmp.fontSizeMin = 12;
+            progTmp.fontSizeMax = 16;
 
-            // Play Button (uses real Button_Play.png)
+            // Play Button (aligns cleanly with card artwork PLAY button without double-drawing)
             GameObject playObj = new GameObject($"PlayButton_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
             playObj.transform.SetParent(cardRoot.transform, false);
             RectTransform playRt = playObj.GetComponent<RectTransform>();
-            playRt.anchorMin = new Vector2(0.18f, 0.045f);
-            playRt.anchorMax = new Vector2(0.82f, 0.175f);
+            playRt.anchorMin = new Vector2(0.20f, 0.055f);
+            playRt.anchorMax = new Vector2(0.80f, 0.185f);
             playRt.offsetMin = Vector2.zero;
             playRt.offsetMax = Vector2.zero;
             Image playImg = playObj.GetComponent<Image>();
-            if (uiAssets != null && uiAssets.buttonPlay != null)
+            if (cardSprite != null)
+            {
+                // Card artwork already contains the golden PLAY button; use clean invisible hit area
+                playImg.color = new Color(1f, 1f, 1f, 0.01f);
+            }
+            else if (uiAssets != null && uiAssets.buttonPlay != null)
             {
                 playImg.sprite = uiAssets.buttonPlay;
                 playImg.preserveAspect = true;

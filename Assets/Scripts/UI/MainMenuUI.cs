@@ -11,11 +11,13 @@ namespace DreamDungeon
 
         private AccountUIManager accountUI;
         private AccountSettingsUI accountSettingsUI;
+        private PlayerProfileUI playerProfileUI;
         private SelectGameModeUI selectGameModeUI;
         private MonsterCollectionUI monsterCollectionUI;
 
         private void Awake()
         {
+            Time.timeScale = 1f;
             SelectedGameModeManager.EnsureInstance();
 
             Wire("PlayButton", Play);
@@ -24,8 +26,7 @@ namespace DreamDungeon
             Wire("SettingsButton", ShowSettings);
             Wire("CloseComingSoonButton", CloseComingSoon);
 
-            GameObject safeObj = GameObject.Find("SafeAreaRoot");
-            RectTransform safe = safeObj != null ? safeObj.GetComponent<RectTransform>() : null;
+            RectTransform safe = FindSceneSafeAreaRoot();
 
             ApplyMainMenuTheme(safe);
 
@@ -37,8 +38,10 @@ namespace DreamDungeon
 
             accountUI = FindAnyObjectByType<AccountUIManager>() ?? gameObject.AddComponent<AccountUIManager>();
             accountSettingsUI = FindAnyObjectByType<AccountSettingsUI>() ?? gameObject.AddComponent<AccountSettingsUI>();
+            playerProfileUI = FindAnyObjectByType<PlayerProfileUI>() ?? gameObject.AddComponent<PlayerProfileUI>();
             accountUI.InitializeAndShowIfNeeded(safe);
             accountSettingsUI.Configure(safe);
+            playerProfileUI.Configure(safe);
 
             if (SelectedGameModeManager.ConsumeReturnToModeSelectRequest())
             {
@@ -81,6 +84,18 @@ namespace DreamDungeon
             }
         }
 
+        private static RectTransform FindSceneSafeAreaRoot()
+        {
+            GameObject canvasObj = GameObject.Find("Canvas");
+            if (canvasObj != null)
+            {
+                Transform child = canvasObj.transform.Find("SafeAreaRoot");
+                if (child != null) return child.GetComponent<RectTransform>();
+            }
+            GameObject safeObj = GameObject.Find("SafeAreaRoot");
+            return safeObj != null ? safeObj.GetComponent<RectTransform>() : null;
+        }
+
         private static void StyleButtonByName(string objectName, Color baseColor)
         {
             GameObject obj = GameObject.Find(objectName);
@@ -95,7 +110,17 @@ namespace DreamDungeon
         {
             GameObject buttonObject = GameObject.Find(objectName);
             Button button = buttonObject != null ? buttonObject.GetComponent<Button>() : null;
-            if (button != null) button.onClick.AddListener(action);
+            if (button != null)
+            {
+                button.onClick.AddListener(() =>
+                {
+                    if (button != null && button.interactable)
+                    {
+                        AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click);
+                    }
+                    action?.Invoke();
+                });
+            }
         }
 
         public void Play()
@@ -123,7 +148,13 @@ namespace DreamDungeon
             if (monsterCollectionUI != null) monsterCollectionUI.Open();
             else ShowComingSoon("MONSTERS");
         }
-        public void ShowShop() => accountUI?.OpenCrystalShop();
+        public void ShowShop()
+        {
+            if (!SceneLoader.Load("ShopScene"))
+            {
+                accountUI?.OpenCrystalShop();
+            }
+        }
         public void ShowSettings() => accountSettingsUI?.Open();
         public void CloseComingSoon()
         {

@@ -11,6 +11,8 @@ namespace DreamDungeon
         private Transform listContainer;
         private TextMeshProUGUI detailText;
 
+        public bool IsOpen => overlayRoot != null && overlayRoot.activeSelf;
+
         public void Configure(RectTransform safeRoot)
         {
             safeAreaRoot = safeRoot;

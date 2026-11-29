@@ -17,6 +17,7 @@ namespace DreamDungeon
         public string displayName;
         public int crystalAmount;
         public string displayPrice;
+        public string bonusLabel;
     }
 
     public struct PurchaseTransactionResult
@@ -34,12 +35,16 @@ namespace DreamDungeon
 
         public static readonly CrystalProductDefinition[] Catalog =
         {
-            new CrystalProductDefinition { productId = "crystal_100",  displayName = "Handful of Crystals",  crystalAmount = 100,  displayPrice = "$0.99" },
-            new CrystalProductDefinition { productId = "crystal_550",  displayName = "Pouch of Crystals",    crystalAmount = 550,  displayPrice = "$4.99" },
-            new CrystalProductDefinition { productId = "crystal_1200", displayName = "Chest of Crystals",    crystalAmount = 1200, displayPrice = "$9.99" },
-            new CrystalProductDefinition { productId = "crystal_2500", displayName = "Vault of Crystals",    crystalAmount = 2500, displayPrice = "$19.99" },
-            new CrystalProductDefinition { productId = "crystal_5500", displayName = "Dragon Hoard",         crystalAmount = 5500, displayPrice = "$39.99" }
+            new CrystalProductDefinition { productId = "crystal_100",  displayName = "Handful of Crystals",  crystalAmount = 100,  displayPrice = "THB 35",    bonusLabel = "" },
+            new CrystalProductDefinition { productId = "crystal_550",  displayName = "Pouch of Crystals",    crystalAmount = 550,  displayPrice = "THB 159",   bonusLabel = "+10% BONUS" },
+            new CrystalProductDefinition { productId = "crystal_1200", displayName = "Chest of Crystals",    crystalAmount = 1200, displayPrice = "THB 319",   bonusLabel = "+20% BONUS" },
+            new CrystalProductDefinition { productId = "crystal_2500", displayName = "Vault of Crystals",    crystalAmount = 2500, displayPrice = "THB 649",   bonusLabel = "+25% BONUS" },
+            new CrystalProductDefinition { productId = "crystal_5500", displayName = "Dragon Hoard",         crystalAmount = 5500, displayPrice = "THB 1,290", bonusLabel = "BEST VALUE" }
         };
+
+        private readonly List<CrystalPurchaseRecord> fallbackDemoHistory = new List<CrystalPurchaseRecord>();
+        private bool isFakePurchaseInFlight;
+        public bool IsProcessingPurchase => isProcessingPurchase || isFakePurchaseInFlight;
 
         private readonly List<PendingPurchaseItem> pendingPurchases = new List<PendingPurchaseItem>();
         private bool isProcessingPurchase;
@@ -165,6 +170,116 @@ namespace DreamDungeon
             return recovered;
         }
 
+        public IReadOnlyList<CrystalPurchaseRecord> GetPurchaseHistory()
+        {
+            var dbHistory = PlayerDatabaseManager.Instance?.CurrentData?.purchaseHistory;
+            if (dbHistory != null) return dbHistory;
+            return fallbackDemoHistory;
+        }
+
+        /// <summary>
+        /// Fake / Demo IAP purchase for ShopScene.
+        /// NEVER connects to Google Play Billing, Unity IAP, or any real payment system.
+        /// Requires explicit user confirmation, blocks concurrent/duplicate purchases,
+        /// credits Crystal via the existing CrystalManager, and persists via PlayerDatabaseManager / SaveManager.
+        /// </summary>
+        public async Task<PurchaseTransactionResult> ProcessFakePurchaseAsync(string productId, bool confirmedByUser)
+        {
+            if (!confirmedByUser)
+            {
+                return Fail(AuthErrorCode.PurchaseFailed, "Purchase must be confirmed before Crystals can be granted.");
+            }
+
+            if (isFakePurchaseInFlight || isProcessingPurchase)
+            {
+                return Fail(AuthErrorCode.PurchasePending, "A purchase is already being processed. Please wait.");
+            }
+
+            CrystalProductDefinition product = FindProduct(productId);
+            if (product == null || product.crystalAmount <= 0)
+            {
+                return Fail(AuthErrorCode.InvalidProduct, $"Invalid Crystal package: '{productId}'.");
+            }
+
+            string demoTxId = $"DEMO.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.{Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant()}";
+            if (HasProcessedTransaction(demoTxId))
+            {
+                return Fail(AuthErrorCode.DuplicateTransaction, "Duplicate demo transaction blocked.");
+            }
+
+            isFakePurchaseInFlight = true;
+            try
+            {
+                // Ensure existing CrystalManager is used (never duplicate CurrencyManager)
+                CrystalManager crystalMgr = CrystalManager.Instance ?? FindAnyObjectByType<CrystalManager>();
+                if (crystalMgr == null)
+                {
+                    crystalMgr = gameObject.AddComponent<CrystalManager>();
+                }
+
+                // Guard against negative balance corruption
+                if (crystalMgr.CrystalBalance < 0)
+                {
+                    crystalMgr.SyncFromPlayerDatabase(0, crystalMgr.TotalCrystalPurchased, crystalMgr.TotalCrystalSpent);
+                }
+
+                // 1. Credit Crystal via existing CrystalManager (also updates PlayerDatabaseManager.CurrentData & CurrencyManager)
+                crystalMgr.CreditVerifiedPurchaseCrystals(product.crystalAmount);
+
+                // 2. Record Fake Purchase History
+                var record = new CrystalPurchaseRecord
+                {
+                    productId = product.productId,
+                    transactionId = demoTxId,
+                    store = "DemoShop",
+                    purchaseDateUtc = DateTime.UtcNow.ToString("o"),
+                    crystalAmount = product.crystalAmount,
+                    purchaseStatus = PurchaseVerificationStatus.Fulfilled,
+                    receiptHash = "DEMO_NO_REAL_PAYMENT"
+                };
+
+                bool savedToCloud = false;
+                if (PlayerDatabaseManager.Instance != null && PlayerDatabaseManager.Instance.CurrentData != null)
+                {
+                    var data = PlayerDatabaseManager.Instance.CurrentData;
+                    if (data.purchaseHistory == null) data.purchaseHistory = new List<CrystalPurchaseRecord>();
+                    data.purchaseHistory.Add(record);
+
+                    if (PlayerDatabaseManager.Instance.HasNetworkConnection())
+                    {
+                        var saveRes = await PlayerDatabaseManager.Instance.SaveCurrentPlayerDataAsync(captureFromGameSystems: false);
+                        savedToCloud = saveRes.Success;
+                    }
+                }
+                else
+                {
+                    fallbackDemoHistory.Add(record);
+                }
+
+                // Fallback to existing SaveManager if Cloud Save wasn't available (never creates a duplicate save system)
+                if (!savedToCloud)
+                {
+                    SaveManager.Instance?.SaveGame();
+                }
+
+                var successRes = new PurchaseTransactionResult
+                {
+                    Success = true,
+                    ErrorCode = AuthErrorCode.None,
+                    Message = $"Received +{product.crystalAmount:N0} Crystals ({product.displayName})!\n(Demo Purchase — No Real Payment)",
+                    Record = record,
+                    ShouldConfirmWithStore = false
+                };
+
+                OnPurchaseCompleted?.Invoke(successRes);
+                return successRes;
+            }
+            finally
+            {
+                isFakePurchaseInFlight = false;
+            }
+        }
+
         public async Task<PurchaseTransactionResult> ProcessGooglePlayPurchaseAsync(
             string productId,
             string transactionId,
@@ -278,18 +393,26 @@ namespace DreamDungeon
         private async Task<bool> VerifyReceiptWithServerAsync(string productId, string transactionId, string receipt)
         {
 #if UGS_CLOUDCODE_ENABLED
-            var args = new Dictionary<string, object>
+            try
             {
-                { "productId", productId },
-                { "transactionId", transactionId },
-                { "receipt", receipt },
-                { "store", "GooglePlay" }
-            };
-            var response = await CloudCodeService.Instance.CallEndpointAsync<Dictionary<string, object>>("VerifyGooglePlayReceipt", args);
-            return response != null && response.TryGetValue("valid", out object v) && Convert.ToBoolean(v);
+                var args = new Dictionary<string, object>
+                {
+                    { "productId", productId },
+                    { "transactionId", transactionId },
+                    { "receipt", receipt },
+                    { "store", "GooglePlay" }
+                };
+                var response = await CloudCodeService.Instance.CallEndpointAsync<Dictionary<string, object>>("VerifyGooglePlayReceipt", args);
+                return response != null && response.TryGetValue("valid", out object v) && Convert.ToBoolean(v);
+            }
+            catch (Exception ex)
+            {
+                // Never log raw receipt or credentials
+                Debug.LogWarning($"[CrystalTransactionManager] Server receipt verification error ({ex.GetType().Name}).");
+                return false;
+            }
 #else
             await Task.Yield();
-            // Reject obviously forged/empty receipts; real production verification runs in UGS Cloud Code
             return !string.IsNullOrWhiteSpace(receipt) && receipt.Length >= 8;
 #endif
         }
@@ -315,18 +438,22 @@ namespace DreamDungeon
 
         private void SavePendingQueue()
         {
-            PlayerPrefs.SetString(PendingQueueKey, JsonUtility.ToJson(new PendingPurchaseWrapper { items = pendingPurchases }, false));
-            PlayerPrefs.Save();
+            // Security: never persist raw receipts or credentials in PlayerPrefs; store in memory for current session only.
+            // Unconfirmed store orders are re-delivered by Google Play / Unity IAP v5 FetchPurchases() on next launch.
+            if (PlayerPrefs.HasKey(PendingQueueKey))
+            {
+                PlayerPrefs.DeleteKey(PendingQueueKey);
+                PlayerPrefs.Save();
+            }
         }
 
         private void LoadPendingQueue()
         {
             pendingPurchases.Clear();
-            string json = PlayerPrefs.GetString(PendingQueueKey, string.Empty);
-            if (!string.IsNullOrEmpty(json))
+            if (PlayerPrefs.HasKey(PendingQueueKey))
             {
-                var wrap = JsonUtility.FromJson<PendingPurchaseWrapper>(json);
-                if (wrap?.items != null) pendingPurchases.AddRange(wrap.items);
+                PlayerPrefs.DeleteKey(PendingQueueKey);
+                PlayerPrefs.Save();
             }
         }
 

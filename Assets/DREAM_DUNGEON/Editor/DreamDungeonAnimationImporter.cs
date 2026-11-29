@@ -104,7 +104,7 @@ namespace DreamDungeon.EditorTools
             new CharacterMapSpec("sprite_23_green_slime", "Green Slime", CharacterCategory.Monster, "slime", new[] { "slime" }, new[] { "Slime" }),
             new CharacterMapSpec("sprite_24_boss_demon_lord", "Boss Demon Lord", CharacterCategory.Boss, "demon_lord", new[] { "demon_lord" }, new[] { "DemonLord" }),
             new CharacterMapSpec("sprite_25_boss_lich_king", "Boss Lich King", CharacterCategory.Boss, "lich_king", new[] { "lich_king" }, new[] { "LichKing" }),
-            new CharacterMapSpec("sprite_26_boss_red_dragon", "Boss Red Dragon", CharacterCategory.Boss, "dragon", new[] { "dragon", "cave_dragon" }, new[] { "Dragon", "CaveDragon" }),
+            new CharacterMapSpec("sprite_26_boss_red_dragon", "Boss Red Dragon", CharacterCategory.Boss, "dragon", new[] { "dragon" }, new[] { "Dragon" }),
             new CharacterMapSpec("sprite_27_boss_ice_queen", "Boss Ice Queen", CharacterCategory.Boss, "ice_queen", new[] { "ice_queen" }, new[] { "IceQueen" }),
             new CharacterMapSpec("sprite_28_boss_rune_golem", "Boss Rune Golem (Ancient Guardian)", CharacterCategory.Boss, "ancient_guardian", new[] { "ancient_guardian", "dark_golem" }, new[] { "AncientGuardian", "DarkGolem" }),
             new CharacterMapSpec("sprite_29_forest_treant", "Forest Treant", CharacterCategory.Monster, "treant", new[] { "treant" }, new[] { "Treant" }),

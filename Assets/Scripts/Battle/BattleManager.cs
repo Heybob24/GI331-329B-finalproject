@@ -336,7 +336,13 @@ namespace DreamDungeon
 
             if (waveManager != null)
             {
-                waveManager.WaveStarted += wave => { statusMessage = $"Wave {wave} incoming!"; RefreshLiveScore(); Notify(); };
+                waveManager.WaveStarted += wave =>
+                {
+                    AudioManager.Instance?.PlaySFX(AudioId.Wave_Start);
+                    statusMessage = $"Wave {wave} incoming!";
+                    RefreshLiveScore();
+                    Notify();
+                };
                 waveManager.WaveCleared += wave => { statusMessage = $"Wave {wave} cleared!"; RefreshLiveScore(); Notify(); };
                 waveManager.BossWaveTriggered += (wave, bossTitle) => { statusMessage = $"WARNING! BOSS WAVE {wave}: {bossTitle}!"; Notify(); };
                 waveManager.AllWavesCleared += OnAllWavesCleared;
@@ -718,6 +724,7 @@ namespace DreamDungeon
             statusMessage = victory ? "All waves defeated. Victory!" : "Dungeon Core destroyed. Defeat.";
             Notify();
 
+            AudioManager.Instance?.PlayBattleResult(victory);
             hud?.ShowResult(victory, CurrentWave, waveManager.DefeatedCount, CoreHP, reward.Gold, reward.Soul, reward.Exp);
         }
 
@@ -757,6 +764,7 @@ namespace DreamDungeon
         public void Retry()
         {
             if (state != BattleState.Victory && state != BattleState.Defeat) return;
+            AudioManager.Instance?.ApplyAudioForScene("Battle");
             ResetBattleState();
             if (BattleSession.IsEndlessBattle)
             {

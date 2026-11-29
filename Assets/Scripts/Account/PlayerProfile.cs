@@ -51,11 +51,13 @@ namespace DreamDungeon
     {
         public string playerId = string.Empty;
         public string playerName = "Dungeon Master";
+        public int avatarId = 0;
         public AuthLoginType loginType = AuthLoginType.None;
         public string googleAccountEmail = string.Empty;
         public string createdAtUtc = string.Empty;
         public string lastLoginUtc = string.Empty;
         public int playerLevel = 1;
+        public int playerExp = 0;
         public int crystalBalance = 0;
         public AccountStatus accountStatus = AccountStatus.Active;
 
@@ -82,10 +84,12 @@ namespace DreamDungeon
             {
                 playerId = ugsPlayerId ?? string.Empty,
                 playerName = string.IsNullOrWhiteSpace(displayName) ? $"Keeper_{shortId}" : displayName.Trim(),
+                avatarId = 0,
                 loginType = type,
                 createdAtUtc = nowIso,
                 lastLoginUtc = nowIso,
                 playerLevel = 1,
+                playerExp = 0,
                 crystalBalance = 0,
                 accountStatus = AccountStatus.Active
             };

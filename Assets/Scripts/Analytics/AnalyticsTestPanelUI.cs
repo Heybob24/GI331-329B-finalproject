@@ -15,22 +15,12 @@ namespace DreamDungeon
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private GameObject panelRoot;
-        private Button toggleButton;
-        private TextMeshProUGUI toggleButtonLabel;
         private TextMeshProUGUI statusText;
         private TextMeshProUGUI logText;
         private Button consentToggleButton;
         private TextMeshProUGUI consentToggleLabel;
         private bool isPanelVisible;
         private bool uiBuilt;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void AutoBootstrapInDevBuild()
-        {
-            if (Instance != null) return;
-            var go = new GameObject("AnalyticsTestPanelUI");
-            go.AddComponent<AnalyticsTestPanelUI>();
-        }
 
         private void Awake()
         {
@@ -93,10 +83,6 @@ namespace DreamDungeon
             {
                 panelRoot.SetActive(isPanelVisible);
             }
-            if (toggleButtonLabel != null)
-            {
-                toggleButtonLabel.text = isPanelVisible ? "Hide Analytics Test Panel" : "Show Analytics Test Panel";
-            }
             if (isPanelVisible)
             {
                 RefreshStatus();
@@ -120,24 +106,7 @@ namespace DreamDungeon
 
             gameObject.AddComponent<GraphicRaycaster>();
 
-            // 1. Floating Toggle Button ("Show Analytics Test Panel")
-            GameObject toggleGo = CreateButton(
-                transform,
-                "ShowAnalyticsTestPanelButton",
-                "Show Analytics Test Panel",
-                new Color(0.14f, 0.24f, 0.38f, 0.94f),
-                TogglePanel,
-                out toggleButton,
-                out toggleButtonLabel,
-                fontSize: 22f);
-
-            RectTransform toggleRt = toggleGo.GetComponent<RectTransform>();
-            toggleRt.anchorMin = new Vector2(0.02f, 0.015f);
-            toggleRt.anchorMax = new Vector2(0.36f, 0.055f);
-            toggleRt.offsetMin = Vector2.zero;
-            toggleRt.offsetMax = Vector2.zero;
-
-            // 2. Main Test Panel Container (Hidden by default)
+            // Main Test Panel Container (Hidden by default)
             panelRoot = new GameObject("AnalyticsTestPanel", typeof(RectTransform), typeof(Image));
             panelRoot.transform.SetParent(transform, false);
             RectTransform panelRt = panelRoot.GetComponent<RectTransform>();

@@ -78,6 +78,15 @@ namespace DreamDungeon
         private const string PermanentCampaignSaveKey = "DreamDungeon_CampaignData";
         private const string PermanentEndlessChallengeSaveKey = "DreamDungeon_EndlessChallengeData";
 
+        private static string ScopedKey(string baseKey)
+        {
+            string pid = AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn
+                ? AuthenticationManager.Instance.PlayerId
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(pid)) return baseKey;
+            return $"{baseKey}_{pid}";
+        }
+
         public event Action OnGameSaved;
         public event Action OnGameLoaded;
         private bool isSaving;
@@ -111,22 +120,36 @@ namespace DreamDungeon
 
         private void Start()
         {
-            LoadPermanentState();
             if (GameManager.IsNewGameRequested)
             {
                 GameManager.ClearNewGameRequest();
                 ResetGame();
                 return;
             }
+
+            // When signed in with Cloud Save loaded, Cloud data is authoritative over local PlayerPrefs
             if (!BattleSession.ReturnPending && !BattleSession.ConsumeRestoredThisSceneLoad())
             {
+                if (AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn &&
+                    PlayerDatabaseManager.Instance?.CurrentData != null)
+                {
+                    PlayerDatabaseManager.Instance.ApplyModelToActiveGameSystems(PlayerDatabaseManager.Instance.CurrentData);
+                    OnGameLoaded?.Invoke();
+                    return;
+                }
+
+                LoadPermanentState();
                 LoadGame();
+            }
+            else
+            {
+                LoadPermanentState();
             }
         }
 
         public bool HasSave()
         {
-            return PlayerPrefs.HasKey(SaveKey);
+            return PlayerPrefs.HasKey(ScopedKey(SaveKey));
         }
 
         /// <summary>
@@ -136,32 +159,81 @@ namespace DreamDungeon
         public void RestoreProgressionAndUpgradesBeforeBattleSave()
         {
             LoadPermanentState();
-            if (!HasSave()) return;
+
+            DungeonProgressionManager progMgr = DungeonProgressionManager.Instance ?? FindAnyObjectByType<DungeonProgressionManager>();
+            DungeonProgressionData bestProg = null;
+
+            // 1. Check authoritative Cloud Save in memory first
+            if (PlayerDatabaseManager.Instance?.CurrentData?.progressionData != null)
+            {
+                var cloudProg = PlayerDatabaseManager.Instance.CurrentData.progressionData;
+                if (!string.IsNullOrEmpty(cloudProg.dungeonProgressionJson))
+                {
+                    bestProg = JsonUtility.FromJson<DungeonProgressionData>(cloudProg.dungeonProgressionJson);
+                }
+                if (bestProg == null && (cloudProg.playerLevel > 1 || cloudProg.exp > 0))
+                {
+                    var stats = PlayerDatabaseManager.Instance.CurrentData.statisticsData;
+                    bestProg = new DungeonProgressionData
+                    {
+                        dungeonLevel = Mathf.Max(1, cloudProg.playerLevel),
+                        currentExp = Mathf.Max(0, cloudProg.exp),
+                        totalExpEarned = stats != null ? stats.totalExpEarned : 0,
+                        totalRaids = stats != null ? stats.totalRaids : 0,
+                        totalVictories = stats != null ? stats.totalVictories : 0,
+                        totalDefeats = stats != null ? stats.totalDefeats : 0,
+                        totalBossesDefeated = stats != null ? stats.totalBossesDefeated : 0,
+                        highestWaveCleared = stats != null ? stats.highestWaveCleared : 0
+                    };
+                }
+            }
+
             try
             {
-                string json = PlayerPrefs.GetString(SaveKey, string.Empty);
-                if (string.IsNullOrEmpty(json)) return;
-                var saveData = JsonUtility.FromJson<DungeonSaveData>(json);
-                if (saveData == null) return;
+                if (HasSave())
+                {
+                    string json = PlayerPrefs.GetString(ScopedKey(SaveKey), string.Empty);
+                    if (!string.IsNullOrEmpty(json))
+                    {
+                        var saveData = JsonUtility.FromJson<DungeonSaveData>(json);
+                        if (saveData != null)
+                        {
+                            if (saveData.progression != null)
+                            {
+                                bool localIsHigher = bestProg == null ||
+                                    saveData.progression.dungeonLevel > bestProg.dungeonLevel ||
+                                    (saveData.progression.dungeonLevel == bestProg.dungeonLevel && saveData.progression.totalExpEarned > bestProg.totalExpEarned) ||
+                                    saveData.progression.totalRaids > bestProg.totalRaids;
+                                if (localIsHigher) bestProg = saveData.progression;
+                            }
+                            if (DungeonCoreUpgradeManager.Instance != null && saveData.coreLevel > DungeonCoreUpgradeManager.Instance.CoreLevel)
+                            {
+                                DungeonCoreUpgradeManager.Instance.SetLevel(saveData.coreLevel);
+                            }
+                            if (DungeonExpansionManager.Instance != null && saveData.gridDimension > DungeonExpansionManager.Instance.CurrentDimension)
+                            {
+                                DungeonExpansionManager.Instance.SetDimension(saveData.gridDimension);
+                            }
+                            if (DungeonFacilityManager.Instance != null)
+                            {
+                                DungeonFacilityManager.Instance.SetLevels(
+                                    Mathf.Max(DungeonFacilityManager.Instance.GoldFacilityLevel, saveData.facilityGoldLevel),
+                                    Mathf.Max(DungeonFacilityManager.Instance.SoulFacilityLevel, saveData.facilitySoulLevel),
+                                    Mathf.Max(DungeonFacilityManager.Instance.CapacityFacilityLevel, saveData.facilityCapacityLevel));
+                            }
+                        }
+                    }
+                }
 
-                if (DungeonProgressionManager.Instance != null && saveData.progression != null)
+                if (progMgr != null && bestProg != null)
                 {
-                    DungeonProgressionManager.Instance.ImportData(saveData.progression);
-                }
-                if (DungeonCoreUpgradeManager.Instance != null && saveData.coreLevel > DungeonCoreUpgradeManager.Instance.CoreLevel)
-                {
-                    DungeonCoreUpgradeManager.Instance.SetLevel(saveData.coreLevel);
-                }
-                if (DungeonExpansionManager.Instance != null && saveData.gridDimension > DungeonExpansionManager.Instance.CurrentDimension)
-                {
-                    DungeonExpansionManager.Instance.SetDimension(saveData.gridDimension);
-                }
-                if (DungeonFacilityManager.Instance != null)
-                {
-                    DungeonFacilityManager.Instance.SetLevels(
-                        Mathf.Max(DungeonFacilityManager.Instance.GoldFacilityLevel, saveData.facilityGoldLevel),
-                        Mathf.Max(DungeonFacilityManager.Instance.SoulFacilityLevel, saveData.facilitySoulLevel),
-                        Mathf.Max(DungeonFacilityManager.Instance.CapacityFacilityLevel, saveData.facilityCapacityLevel));
+                    bool shouldImport = bestProg.dungeonLevel > progMgr.CurrentLevel ||
+                        (bestProg.dungeonLevel == progMgr.CurrentLevel && bestProg.totalExpEarned > progMgr.TotalExpEarned) ||
+                        bestProg.totalRaids > progMgr.TotalRaids;
+                    if (shouldImport)
+                    {
+                        progMgr.ImportData(bestProg);
+                    }
                 }
             }
             catch (Exception ex)
@@ -179,22 +251,22 @@ namespace DreamDungeon
                 if (AchievementManager.Instance != null)
                 {
                     var achState = AchievementManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentAchievementSaveKey, JsonUtility.ToJson(achState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentAchievementSaveKey), JsonUtility.ToJson(achState, false));
                 }
                 if (QuestManager.Instance != null)
                 {
                     var qState = QuestManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentQuestSaveKey, JsonUtility.ToJson(qState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentQuestSaveKey), JsonUtility.ToJson(qState, false));
                 }
                 if (CampaignManager.Instance != null)
                 {
                     var cState = CampaignManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentCampaignSaveKey, JsonUtility.ToJson(cState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentCampaignSaveKey), JsonUtility.ToJson(cState, false));
                 }
                 if (EndlessChallengeManager.Instance != null)
                 {
                     var ecState = EndlessChallengeManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentEndlessChallengeSaveKey, JsonUtility.ToJson(ecState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentEndlessChallengeSaveKey), JsonUtility.ToJson(ecState, false));
                 }
                 PlayerPrefs.Save();
             }
@@ -215,9 +287,9 @@ namespace DreamDungeon
             bool loadedAny = false;
             try
             {
-                if (PlayerPrefs.HasKey(PermanentAchievementSaveKey) && AchievementManager.Instance != null)
+                if (PlayerPrefs.HasKey(ScopedKey(PermanentAchievementSaveKey)) && AchievementManager.Instance != null)
                 {
-                    string achJson = PlayerPrefs.GetString(PermanentAchievementSaveKey, string.Empty);
+                    string achJson = PlayerPrefs.GetString(ScopedKey(PermanentAchievementSaveKey), string.Empty);
                     if (!string.IsNullOrEmpty(achJson))
                     {
                         var achState = JsonUtility.FromJson<AchievementSaveState>(achJson);
@@ -228,9 +300,9 @@ namespace DreamDungeon
                         }
                     }
                 }
-                if (PlayerPrefs.HasKey(PermanentQuestSaveKey) && QuestManager.Instance != null)
+                if (PlayerPrefs.HasKey(ScopedKey(PermanentQuestSaveKey)) && QuestManager.Instance != null)
                 {
-                    string qJson = PlayerPrefs.GetString(PermanentQuestSaveKey, string.Empty);
+                    string qJson = PlayerPrefs.GetString(ScopedKey(PermanentQuestSaveKey), string.Empty);
                     if (!string.IsNullOrEmpty(qJson))
                     {
                         var qState = JsonUtility.FromJson<QuestSaveState>(qJson);
@@ -241,9 +313,9 @@ namespace DreamDungeon
                         }
                     }
                 }
-                if (PlayerPrefs.HasKey(PermanentCampaignSaveKey) && CampaignManager.Instance != null)
+                if (PlayerPrefs.HasKey(ScopedKey(PermanentCampaignSaveKey)) && CampaignManager.Instance != null)
                 {
-                    string cJson = PlayerPrefs.GetString(PermanentCampaignSaveKey, string.Empty);
+                    string cJson = PlayerPrefs.GetString(ScopedKey(PermanentCampaignSaveKey), string.Empty);
                     if (!string.IsNullOrEmpty(cJson))
                     {
                         var cState = JsonUtility.FromJson<CampaignSaveState>(cJson);
@@ -254,9 +326,9 @@ namespace DreamDungeon
                         }
                     }
                 }
-                if (PlayerPrefs.HasKey(PermanentEndlessChallengeSaveKey) && EndlessChallengeManager.Instance != null)
+                if (PlayerPrefs.HasKey(ScopedKey(PermanentEndlessChallengeSaveKey)) && EndlessChallengeManager.Instance != null)
                 {
-                    string ecJson = PlayerPrefs.GetString(PermanentEndlessChallengeSaveKey, string.Empty);
+                    string ecJson = PlayerPrefs.GetString(ScopedKey(PermanentEndlessChallengeSaveKey), string.Empty);
                     if (!string.IsNullOrEmpty(ecJson))
                     {
                         var ecState = JsonUtility.FromJson<EndlessChallengeSaveState>(ecJson);
@@ -335,36 +407,40 @@ namespace DreamDungeon
                 if (QuestManager.Instance != null)
                 {
                     saveData.questSaveState = QuestManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentQuestSaveKey, JsonUtility.ToJson(saveData.questSaveState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentQuestSaveKey), JsonUtility.ToJson(saveData.questSaveState, false));
                 }
 
                 if (AchievementManager.Instance != null)
                 {
                     saveData.achievementSaveState = AchievementManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentAchievementSaveKey, JsonUtility.ToJson(saveData.achievementSaveState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentAchievementSaveKey), JsonUtility.ToJson(saveData.achievementSaveState, false));
                 }
 
                 if (CampaignManager.Instance != null)
                 {
                     saveData.campaignSaveState = CampaignManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentCampaignSaveKey, JsonUtility.ToJson(saveData.campaignSaveState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentCampaignSaveKey), JsonUtility.ToJson(saveData.campaignSaveState, false));
                 }
 
                 if (EndlessChallengeManager.Instance != null)
                 {
                     saveData.endlessChallengeSaveState = EndlessChallengeManager.Instance.ExportSaveState();
-                    PlayerPrefs.SetString(PermanentEndlessChallengeSaveKey, JsonUtility.ToJson(saveData.endlessChallengeSaveState, false));
+                    PlayerPrefs.SetString(ScopedKey(PermanentEndlessChallengeSaveKey), JsonUtility.ToJson(saveData.endlessChallengeSaveState, false));
                 }
 
                 string json = JsonUtility.ToJson(saveData, false);
-                PlayerPrefs.SetString(SaveKey, json);
+                PlayerPrefs.SetString(ScopedKey(SaveKey), json);
                 PlayerPrefs.Save();
 
-                // Sync to UGS / Player Database if signed in
+                // Sync to UGS / Player Database if signed in (capture synchronously so rapid scene switches never lose progression!)
                 if (AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn &&
-                    PlayerDatabaseManager.Instance != null && !PlayerDatabaseManager.Instance.IsBusy)
+                    PlayerDatabaseManager.Instance != null)
                 {
-                    _ = PlayerDatabaseManager.Instance.SaveCurrentPlayerDataAsync(captureFromGameSystems: true);
+                    if (PlayerDatabaseManager.Instance.CurrentData != null)
+                    {
+                        PlayerDatabaseManager.Instance.CaptureActiveGameStateIntoModel(PlayerDatabaseManager.Instance.CurrentData);
+                    }
+                    PlayerDatabaseManager.Instance.RequestAutoSave(captureFromGameSystems: false);
                 }
 
                 OnGameSaved?.Invoke();
@@ -386,7 +462,7 @@ namespace DreamDungeon
 
             try
             {
-                string json = PlayerPrefs.GetString(SaveKey, string.Empty);
+                string json = PlayerPrefs.GetString(ScopedKey(SaveKey), string.Empty);
                 if (string.IsNullOrEmpty(json)) return false;
 
                 var saveData = JsonUtility.FromJson<DungeonSaveData>(json);
@@ -478,7 +554,7 @@ namespace DreamDungeon
             // Preserve permanent Achievements & Quest progress across New Game / Play Again resets
             SaveAchievements();
 
-            PlayerPrefs.DeleteKey(SaveKey);
+            PlayerPrefs.DeleteKey(ScopedKey(SaveKey));
             PlayerPrefs.Save();
 
             BattleSession.Reset();

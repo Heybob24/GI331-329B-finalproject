@@ -108,6 +108,15 @@ namespace DreamDungeon
             Color trapColor = GetTrapColor(trap.Definition.trapType);
 
             DamageNumber.Spawn(target.Position, $"{trap.Definition.trapName}!", trapColor);
+            AudioManager.Instance?.PlaySFX(AudioId.Trap_Trigger, 1f, 0.05f);
+            if (trap.Definition.trapType == TrapType.Fire)
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Combat_Explosion, 0.9f, 0.05f);
+            }
+            else if (trap.Definition.trapType == TrapType.Magic)
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Combat_Magic_Cast, 0.85f, 0.05f);
+            }
 
             switch (trap.Definition.trapType)
             {

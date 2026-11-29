@@ -217,6 +217,7 @@ namespace DreamDungeon
             }
 
             CurrencyManager currency = manager.Currency;
+            DungeonProgressionManager progression = DungeonProgressionManager.Instance ?? UnityEngine.Object.FindAnyObjectByType<DungeonProgressionManager>();
             if (currency != null)
             {
                 currency.Configure(Gold, Soul, Crystal);
@@ -227,9 +228,9 @@ namespace DreamDungeon
                     GameManager.Instance.GrantExperience(rewardId, RewardExp);
                     if (RewardExp > 0)
                     {
-                        DungeonProgressionManager.Instance?.AddExp(RewardExp);
+                        progression?.AddExp(RewardExp);
                     }
-                    DungeonProgressionManager.Instance?.RecordRaidResult(Won, WaveReached, DefeatedCount, LastRunBossesDefeated);
+                    progression?.RecordRaidResult(Won, WaveReached, DefeatedCount, LastRunBossesDefeated);
                 }
             }
             if (QuestManager.Instance != null)

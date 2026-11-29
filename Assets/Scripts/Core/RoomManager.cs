@@ -236,12 +236,21 @@ namespace DreamDungeon
         public bool TryPlace(RoomData data, Vector2Int position, int rotation, out string error)
         {
             if (data != null && data.roomType == DungeonRoomType.Path) return TryPlacePath(position, out error);
-            if (!CanPlace(data, position, rotation, null, out error)) return false;
+            if (!CanPlace(data, position, rotation, null, out error))
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                return false;
+            }
             DungeonRoomInstanceData instance = CreateInstance(data, position, rotation);
             SaveUndoPoint();
             layout.rooms.Add(instance);
             RefreshLayout();
             RoomPlaced?.Invoke(instance);
+            AudioManager.Instance?.PlaySFX(AudioId.Build_Room_Place);
+            if (data != null && data.roomType == DungeonRoomType.MagicRoom)
+            {
+                AudioManager.Instance?.PlayAmbience(AudioId.Ambience_Magic_Portal, 0.8f);
+            }
 
             int currentDungeonLevel = DungeonProgressionManager.Instance != null
                 ? DungeonProgressionManager.Instance.CurrentLevel
@@ -266,10 +275,15 @@ namespace DreamDungeon
 
         public bool TryPlacePath(Vector2Int position, out string error)
         {
-            if (!CanPlacePath(position, out error)) return false;
+            if (!CanPlacePath(position, out error))
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                return false;
+            }
             SaveUndoPoint();
             layout.rooms.Add(CreatePathInstance(position));
             RefreshLayout();
+            AudioManager.Instance?.PlaySFX(AudioId.Build_Path_Place);
             error = "Path tile placed. No Gold or room inventory used.";
             return true;
         }
@@ -281,15 +295,21 @@ namespace DreamDungeon
             if (existing.roomType == DungeonRoomType.Entrance || existing.roomType == DungeonRoomType.DungeonCore)
             {
                 error = "Entrance and Dungeon Core cannot be moved.";
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
                 return false;
             }
 
             DungeonRoomInstanceData moved = Clone(existing);
             moved.position = destination;
-            if (!validator.ValidatePlacement(layout, moved, existing.instanceId, out error)) return false;
+            if (!validator.ValidatePlacement(layout, moved, existing.instanceId, out error))
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                return false;
+            }
             SaveUndoPoint();
             Replace(existing, moved);
             RefreshLayout();
+            AudioManager.Instance?.PlaySFX(AudioId.Build_Room_Place);
             error = "Room moved.";
             return true;
         }
@@ -301,15 +321,21 @@ namespace DreamDungeon
             if (existing.roomType == DungeonRoomType.Entrance || existing.roomType == DungeonRoomType.DungeonCore)
             {
                 error = "Entrance and Dungeon Core cannot be rotated.";
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
                 return false;
             }
 
             DungeonRoomInstanceData rotated = Clone(existing);
             rotated.rotation = (rotated.rotation + 90) % 360;
-            if (!validator.ValidatePlacement(layout, rotated, existing.instanceId, out error)) return false;
+            if (!validator.ValidatePlacement(layout, rotated, existing.instanceId, out error))
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                return false;
+            }
             SaveUndoPoint();
             Replace(existing, rotated);
             RefreshLayout();
+            AudioManager.Instance?.PlaySFX(AudioId.Build_Rotate);
             error = "Room rotated 90 degrees.";
             return true;
         }
@@ -317,11 +343,21 @@ namespace DreamDungeon
         public bool TryRemove(string instanceId, out string error)
         {
             DungeonRoomInstanceData room = FindById(instanceId);
-            if (!validator.ValidateRemoval(layout, room, out error)) return false;
-            if (HasUnitInRoom(layout, instanceId)) { error = "Remove the room's monsters and traps before removing this room."; return false; }
+            if (!validator.ValidateRemoval(layout, room, out error))
+            {
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                return false;
+            }
+            if (HasUnitInRoom(layout, instanceId))
+            {
+                error = "Remove the room's monsters and traps before removing this room.";
+                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                return false;
+            }
             SaveUndoPoint();
             layout.rooms.Remove(room);
             RefreshLayout();
+            AudioManager.Instance?.PlaySFX(AudioId.Build_Remove);
             error = "Room removed.";
             return true;
         }

@@ -150,6 +150,7 @@ namespace DreamDungeon
                 {
                     animator.SetTrigger("Attack");
                 }
+                AudioManager.Instance?.PlaySFX(AudioId.Combat_Magic_Cast, 0.95f, 0.05f);
                 skillController.CastSkill(readySkill, currentTarget.Position);
                 return;
             }
@@ -193,7 +194,9 @@ namespace DreamDungeon
             attackCooldown = 1f / Mathf.Max(0.1f, currentAtkSpeed);
 
             int damage = DamageCalculator.Calculate(CurrentAttack, target.Defense);
+            AudioManager.Instance?.PlaySFX(AudioId.Combat_Sword_Swing, 0.95f, 0.06f);
             target.TakeDamage(new DamageInfo(damage, this, CombatTeam.Monster));
+            AudioManager.Instance?.PlaySFX(AudioId.Combat_Hit, 0.90f, 0.05f);
 
             if (animator != null && animator.runtimeAnimatorController != null)
             {
@@ -229,6 +232,7 @@ namespace DreamDungeon
 
         private void Die()
         {
+            AudioManager.Instance?.PlaySFX(AudioId.Monster_Death, 1.0f, 0.04f);
             Died?.Invoke(this);
             if (animator != null && animator.runtimeAnimatorController != null && gameObject.activeInHierarchy)
             {

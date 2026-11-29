@@ -83,7 +83,15 @@ namespace DreamDungeon
             float mult = target is BossBattleActor ? bonusDamageVsBossMultiplier : 1f;
             int damage = DamageCalculator.Calculate(attackDamage, target.Defense, mult);
             var info = new DamageInfo(damage, attacker, CombatTeam.Adventurer, attackType);
+            AudioId attackSfx = attackType switch
+            {
+                AdventurerAttackType.Ranged => AudioId.Combat_Arrow_Shoot,
+                AdventurerAttackType.Magic => AudioId.Combat_Magic_Cast,
+                _ => AudioId.Combat_Sword_Swing
+            };
+            AudioManager.Instance?.PlaySFX(attackSfx, 1f, 0.06f);
             target.TakeDamage(info);
+            AudioManager.Instance?.PlaySFX(AudioId.Combat_Hit, 0.85f, 0.06f);
             Attacked?.Invoke(target, damage);
             return true;
         }

@@ -85,6 +85,24 @@ namespace DreamDungeon
             }
 
             OnCrystalBalanceChanged?.Invoke(crystalBalance);
+            AudioManager.Instance?.PlaySFX(AudioId.Currency_Crystal_Collect);
+        }
+
+        internal void RecordGameplaySpend(int amount)
+        {
+            if (amount <= 0) return;
+            crystalBalance = Mathf.Max(0, crystalBalance - amount);
+            totalCrystalSpent = (int)Math.Min(int.MaxValue, (long)totalCrystalSpent + amount);
+
+            if (PlayerDatabaseManager.Instance?.CurrentData?.currencyData != null)
+            {
+                var cur = PlayerDatabaseManager.Instance.CurrentData.currencyData;
+                cur.crystalBalance = crystalBalance;
+                cur.totalCrystalSpent = totalCrystalSpent;
+            }
+
+            OnCrystalBalanceChanged?.Invoke(crystalBalance);
+            PlayerDatabaseManager.Instance?.RequestAutoSave(captureFromGameSystems: false);
         }
 
         public async Task<bool> TrySpendCrystalAsync(int amount, string reason = "")

@@ -17,6 +17,7 @@ namespace DreamDungeon
     {
         public string playerId = string.Empty;
         public string playerName = "Dungeon Master";
+        public int avatarId = 0;
         public string authenticationProvider = "Anonymous";
         public AuthLoginType loginType = AuthLoginType.Guest;
         public string linkedGoogleSubjectHash = string.Empty;
@@ -61,10 +62,35 @@ namespace DreamDungeon
         public List<string> unlockedMonsters = new List<string>();
         public List<string> unlockedTraps = new List<string>();
         public List<string> completedCampaignStages = new List<string>();
+        public string dungeonProgressionJson = string.Empty;
         public string campaignSaveJson = string.Empty;
         public string questSaveJson = string.Empty;
         public string achievementSaveJson = string.Empty;
         public string endlessChallengeSaveJson = string.Empty;
+    }
+
+    [Serializable]
+    public sealed class PlayerStatisticsRecord
+    {
+        public int totalRaids = 0;
+        public int totalVictories = 0;
+        public int totalDefeats = 0;
+        public int totalBossesDefeated = 0;
+        public int highestWaveCleared = 0;
+        public int totalExpEarned = 0;
+    }
+
+    [Serializable]
+    public sealed class GameSettingsRecord
+    {
+        public bool soundEnabled = true;
+        public bool musicEnabled = true;
+        public int graphicsQualityIndex = -1;
+        public float masterVolume = 0.85f;
+        public float musicVolume = 0.55f;
+        public float sfxVolume = 0.85f;
+        public float ambienceVolume = 0.45f;
+        public bool isMuted = false;
     }
 
     [Serializable]
@@ -82,7 +108,7 @@ namespace DreamDungeon
     [Serializable]
     public sealed class PlayerDataModel
     {
-        public int schemaVersion = 1;
+        public int schemaVersion = 2;
         public long revision = 1;
         public long lastModifiedTimestampUtc = 0;
         public string lastDeviceId = string.Empty;
@@ -91,6 +117,9 @@ namespace DreamDungeon
         public CurrencyDataRecord currencyData = new CurrencyDataRecord();
         public DungeonDataRecord dungeonData = new DungeonDataRecord();
         public ProgressionDataRecord progressionData = new ProgressionDataRecord();
+        public PlayerStatisticsRecord statisticsData = new PlayerStatisticsRecord();
+        public GameSettingsRecord settingsData = new GameSettingsRecord();
+        public NotificationSaveContainer notificationData = new NotificationSaveContainer();
         public List<CrystalPurchaseRecord> purchaseHistory = new List<CrystalPurchaseRecord>();
 
         public static PlayerDataModel CreateInitial(PlayerProfile profile, string deviceId)
@@ -98,7 +127,7 @@ namespace DreamDungeon
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var model = new PlayerDataModel
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 revision = 1,
                 lastModifiedTimestampUtc = now,
                 lastDeviceId = deviceId ?? string.Empty
@@ -108,6 +137,7 @@ namespace DreamDungeon
             {
                 model.accountData.playerId = profile.playerId;
                 model.accountData.playerName = profile.playerName;
+                model.accountData.avatarId = profile.avatarId;
                 model.accountData.loginType = profile.loginType;
                 model.accountData.authenticationProvider = profile.IsGoogleLinked ? "Google" : "Anonymous";
                 model.accountData.createdAtUtc = profile.createdAtUtc;
@@ -115,6 +145,7 @@ namespace DreamDungeon
                 model.accountData.accountStatus = profile.accountStatus;
                 model.currencyData.crystalBalance = profile.crystalBalance;
                 model.progressionData.playerLevel = profile.playerLevel;
+                model.progressionData.exp = profile.playerExp;
             }
 
             return model;
@@ -126,10 +157,12 @@ namespace DreamDungeon
             {
                 playerId = accountData != null ? accountData.playerId : string.Empty,
                 playerName = accountData != null ? accountData.playerName : "Dungeon Master",
+                avatarId = accountData != null ? accountData.avatarId : 0,
                 loginType = accountData != null ? accountData.loginType : AuthLoginType.None,
                 createdAtUtc = accountData != null ? accountData.createdAtUtc : string.Empty,
                 lastLoginUtc = accountData != null ? accountData.lastLoginUtc : string.Empty,
                 playerLevel = progressionData != null ? progressionData.playerLevel : 1,
+                playerExp = progressionData != null ? progressionData.exp : 0,
                 crystalBalance = currencyData != null ? currencyData.crystalBalance : 0,
                 accountStatus = accountData != null ? accountData.accountStatus : AccountStatus.Active
             };

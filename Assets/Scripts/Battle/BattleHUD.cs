@@ -17,6 +17,7 @@ namespace DreamDungeon
         private Text resultRewardText;
 
         private GameObject resultPanel;
+        private Transform resultCampaignRow;
         private Button continueButton;
         private Button retryButton;
         private Button returnButton;
@@ -159,15 +160,20 @@ namespace DreamDungeon
             }
             if (resultPanel != null)
             {
-                campaignResultUI.AttachToResultPanel(manager, resultPanel.transform);
+                campaignResultUI.AttachToResultPanel(manager, resultCampaignRow != null ? resultCampaignRow : resultPanel.transform);
                 campaignResultUI.RefreshButtonStates(victory);
+                if (resultCampaignRow != null)
+                {
+                    bool showCampaignRow = BattleSession.IsCampaignBattle || BattleSession.IsEndlessBattle || BattleSession.IsChallengeBattle;
+                    resultCampaignRow.gameObject.SetActive(showCampaignRow);
+                }
             }
 
             if (resultTitleText != null)
             {
                 if (BattleSession.IsEndlessBattle)
                 {
-                    resultTitleText.text = BattleSession.IsNewRecordResult ? "ENDLESS RUN  •  NEW RECORD!" : "ENDLESS RUN COMPLETE";
+                    resultTitleText.text = BattleSession.IsNewRecordResult ? "ENDLESS RUN - NEW RECORD!" : "ENDLESS RUN COMPLETE";
                     resultTitleText.color = new Color(0.96f, 0.82f, 0.35f);
                 }
                 else if (BattleSession.IsChallengeBattle)
@@ -194,11 +200,12 @@ namespace DreamDungeon
             if (resultRewardText != null)
             {
                 resultRewardText.text = (victory || BattleSession.IsEndlessBattle)
-                    ? $"REWARDS\nGold +{gold}   Soul +{soul}   EXP +{exp}"
-                    : (gold > 0 || soul > 0 ? $"REWARDS\nGold +{gold}   Soul +{soul}" : "No rewards claimed.");
+                    ? $"REWARDS\nGold +{gold:N0}    |    Soul +{soul:N0}    |    EXP +{exp:N0}"
+                    : (gold > 0 || soul > 0 ? $"REWARDS\nGold +{gold:N0}    |    Soul +{soul:N0}" : "No rewards claimed.");
             }
 
-            if (continueButton != null) continueButton.gameObject.SetActive(victory && !BattleSession.IsEndlessBattle);
+            bool isSpecialMode = BattleSession.IsCampaignBattle || BattleSession.IsEndlessBattle || BattleSession.IsChallengeBattle;
+            if (continueButton != null) continueButton.gameObject.SetActive(victory && !isSpecialMode);
             if (retryButton != null) retryButton.gameObject.SetActive(!victory || BattleSession.IsEndlessBattle || BattleSession.IsChallengeBattle);
             if (returnButton != null) returnButton.gameObject.SetActive(true);
 
@@ -322,30 +329,113 @@ namespace DreamDungeon
 
             bossBarPanel.SetActive(false);
 
-            // --- Result Panel Overlay ---
-            resultPanel = Panel(safe, "ResultPanel", new Color(0.02f, 0.025f, 0.04f, 0.96f),
-                                new Vector2(0.06f, 0.20f), new Vector2(0.94f, 0.80f), new Vector2(0.5f, 0.5f), Vector2.zero).gameObject;
+            // --- Result Panel Overlay (Dark Fantasy Clean Layout) ---
+            resultPanel = Panel(safe, "ResultPanel", new Color(0.02f, 0.02f, 0.06f, 0.86f),
+                                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero).gameObject;
 
-            resultTitleText = Label(resultPanel.transform, "ResultTitle", "VICTORY", 54,
-                                    new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.95f), Vector2.zero);
+            RectTransform resultCard = Panel(resultPanel.transform, "ResultCard", new Color(0.075f, 0.060f, 0.155f, 0.98f),
+                                             new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.86f), new Vector2(0.5f, 0.5f), Vector2.zero);
 
-            resultDetailsText = Label(resultPanel.transform, "ResultDetails", "", 30,
-                                      new Vector2(0.08f, 0.50f), new Vector2(0.92f, 0.75f), Vector2.zero);
+            // Top & Bottom Gold Accent Borders
+            RectTransform topLine = Panel(resultCard, "TopBorder", new Color(0.90f, 0.70f, 0.25f, 0.95f),
+                                          new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 4f));
+            RectTransform botLine = Panel(resultCard, "BottomBorder", new Color(0.56f, 0.32f, 0.88f, 0.90f),
+                                          new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f));
 
-            resultRewardText = Label(resultPanel.transform, "ResultReward", "", 28,
-                                     new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.48f), Vector2.zero);
-            resultRewardText.color = new Color(0.96f, 0.85f, 0.45f);
+            GameObject contentGo = new GameObject("ResultContent", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            contentGo.transform.SetParent(resultCard, false);
+            RectTransform contentRt = contentGo.GetComponent<RectTransform>();
+            contentRt.anchorMin = Vector2.zero;
+            contentRt.anchorMax = Vector2.one;
+            contentRt.offsetMin = new Vector2(36f, 34f);
+            contentRt.offsetMax = new Vector2(-36f, -34f);
 
-            continueButton = Button(resultPanel.transform, "ContinueButton", "CONTINUE",
-                                    new Vector2(0.5f, 0.20f), new Vector2(0.76f, 0.09f), () => manager?.ContinueToDungeon());
+            VerticalLayoutGroup vlg = contentGo.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 18f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
 
-            retryButton = Button(resultPanel.transform, "RetryButton", "RETRY",
-                                 new Vector2(0.5f, 0.20f), new Vector2(0.76f, 0.09f), () => manager?.Retry());
+            // 1. Title
+            GameObject titleBox = new GameObject("ResultTitleBox", typeof(RectTransform), typeof(LayoutElement));
+            titleBox.transform.SetParent(contentRt, false);
+            titleBox.GetComponent<LayoutElement>().preferredHeight = 76f;
+            resultTitleText = Label(titleBox.transform, "ResultTitle", "VICTORY!", 50, Vector2.zero, Vector2.one, Vector2.zero);
 
-            returnButton = Button(resultPanel.transform, "ReturnButton", "RETURN TO DUNGEON",
-                                  new Vector2(0.5f, 0.08f), new Vector2(0.76f, 0.08f), () => manager?.ContinueToDungeon());
+            // 2. Divider
+            GameObject divider = new GameObject("Divider", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            divider.transform.SetParent(contentRt, false);
+            divider.GetComponent<LayoutElement>().preferredHeight = 3f;
+            divider.GetComponent<Image>().color = new Color(0.84f, 0.64f, 0.24f, 0.65f);
+
+            // 3. Details Box
+            GameObject detailsBox = new GameObject("DetailsBox", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            detailsBox.transform.SetParent(contentRt, false);
+            detailsBox.GetComponent<LayoutElement>().preferredHeight = 250f;
+            detailsBox.GetComponent<Image>().color = new Color(0.11f, 0.09f, 0.22f, 0.96f);
+            resultDetailsText = Label(detailsBox.transform, "ResultDetails", "", 24, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), Vector2.zero);
+            resultDetailsText.lineSpacing = 1.25f;
+
+            // 4. Rewards Box
+            GameObject rewardBox = new GameObject("RewardBox", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            rewardBox.transform.SetParent(contentRt, false);
+            rewardBox.GetComponent<LayoutElement>().preferredHeight = 118f;
+            rewardBox.GetComponent<Image>().color = new Color(0.16f, 0.12f, 0.07f, 0.96f);
+            resultRewardText = Label(rewardBox.transform, "ResultReward", "", 25, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.92f), Vector2.zero);
+            resultRewardText.color = new Color(0.98f, 0.85f, 0.42f);
+            resultRewardText.lineSpacing = 1.25f;
+
+            // 5. Flexible Spacer
+            GameObject spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
+            spacer.transform.SetParent(contentRt, false);
+            spacer.GetComponent<LayoutElement>().flexibleHeight = 1f;
+
+            // 6. Campaign / Endless / Challenge Action Row (HorizontalLayoutGroup — never overlaps!)
+            GameObject campRow = new GameObject("CampaignActionRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            campRow.transform.SetParent(contentRt, false);
+            campRow.GetComponent<LayoutElement>().preferredHeight = 78f;
+            HorizontalLayoutGroup cHlg = campRow.GetComponent<HorizontalLayoutGroup>();
+            cHlg.spacing = 16f;
+            cHlg.childControlWidth = true;
+            cHlg.childControlHeight = true;
+            cHlg.childForceExpandWidth = true;
+            cHlg.childForceExpandHeight = true;
+            resultCampaignRow = campRow.transform;
+
+            // 7. Standard Action Buttons (LayoutElement driven — clean vertical stack)
+            continueButton = CreateLayoutResultButton(contentRt, "ContinueButton", "CONTINUE",
+                new Color(0.18f, 0.56f, 0.34f, 1f), 76f, () => { AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click); manager?.ContinueToDungeon(); });
+
+            retryButton = CreateLayoutResultButton(contentRt, "RetryButton", "RETRY",
+                new Color(0.84f, 0.54f, 0.14f, 1f), 76f, () => { AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click); manager?.Retry(); });
+
+            returnButton = CreateLayoutResultButton(contentRt, "ReturnButton", "RETURN TO DUNGEON",
+                new Color(0.28f, 0.18f, 0.48f, 1f), 74f, () => { AudioManager.Instance?.PlayUISFX(AudioId.UI_Button_Click); manager?.ContinueToDungeon(); });
 
             resultPanel.SetActive(false);
+        }
+
+        private Button CreateLayoutResultButton(Transform parent, string name, string text, Color bgColor, float height, UnityEngine.Events.UnityAction action)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            le.minHeight = height;
+            le.preferredHeight = height;
+
+            Image img = go.GetComponent<Image>();
+            img.color = bgColor;
+
+            Button btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.colors = UIThemeManager.Theme.BuildButtonColors(bgColor);
+            if (action != null) btn.onClick.AddListener(action);
+
+            Text lbl = Label(go.transform, "Label", text, 24, Vector2.zero, Vector2.one, Vector2.zero);
+            lbl.color = Color.white;
+            return btn;
         }
 
         private void OnPause()

@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace DreamDungeon
 {
+    [DefaultExecutionOrder(-60)]
     public sealed class DungeonProgressionManager : MonoBehaviour
     {
         public static DungeonProgressionManager Instance { get; private set; }
