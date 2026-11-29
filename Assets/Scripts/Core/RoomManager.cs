@@ -509,7 +509,7 @@ namespace DreamDungeon
 
         public string LayoutToJson() => layout != null ? layout.ToJson() : string.Empty;
 
-        public bool LoadLayoutJson(string json, out string error)
+        public bool LoadLayoutJson(string json, out string error, bool requireConnectedPath = false)
         {
             DungeonLayoutData restored;
             try { restored = DungeonLayoutData.FromJson(json); }
@@ -563,7 +563,7 @@ namespace DreamDungeon
 
             if (!HasExactlyOne(restored, DungeonRoomType.Entrance) || !HasExactlyOne(restored, DungeonRoomType.DungeonCore))
             { error = "Saved layout must contain exactly one Entrance and one Dungeon Core."; return false; }
-            if (!pathfinder.TryFindRoute(restored, out _))
+            if (requireConnectedPath && !pathfinder.TryFindRoute(restored, out _))
             { error = "Saved layout does not connect Entrance to Dungeon Core."; return false; }
 
             layout = restored;

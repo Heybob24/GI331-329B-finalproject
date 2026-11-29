@@ -19,6 +19,8 @@ namespace DreamDungeon
         private readonly List<GameObject> worldTiles = new List<GameObject>();
         private readonly List<ICombatTarget> monsterCombatTargets = new List<ICombatTarget>();
         private int bossesDefeatedCount = 0;
+        private int realTimeQuestKillsReported = 0;
+        private int realTimeAchKillsReported = 0;
 
         private WaveManager waveManager;
         private BattleSpeedController speedController;
@@ -297,6 +299,8 @@ namespace DreamDungeon
             }
             runElapsedTime = 0f;
             liveScore = 0;
+            realTimeQuestKillsReported = 0;
+            realTimeAchKillsReported = 0;
         }
 
         private void HookEvents()
@@ -319,9 +323,37 @@ namespace DreamDungeon
                 waveManager.WaveCleared += wave => { statusMessage = $"Wave {wave} cleared!"; RefreshLiveScore(); Notify(); };
                 waveManager.BossWaveTriggered += (wave, bossTitle) => { statusMessage = $"WARNING! BOSS WAVE {wave}: {bossTitle}!"; Notify(); };
                 waveManager.AllWavesCleared += OnAllWavesCleared;
-                waveManager.AdventurerDied += _ => { RefreshLiveScore(); Notify(); };
+                waveManager.AdventurerDied += OnAdventurerDied;
                 waveManager.AdventurerSpawned += OnAdventurerSpawned;
             }
+        }
+
+        private void OnAdventurerDied(AdventurerActor actor)
+        {
+            string killId = (actor != null && !string.IsNullOrEmpty(actor.InstanceId))
+                ? actor.InstanceId
+                : $"{BattleSession.CurrentBattleResultId}_{(waveManager != null ? waveManager.DefeatedCount : 0)}";
+
+            if (QuestManager.Instance != null)
+            {
+                QuestManager.Instance.ReportObjectiveProgress(
+                    QuestObjectiveType.DefeatAdventurer,
+                    1,
+                    eventId: "KILL_Q_" + killId);
+                realTimeQuestKillsReported++;
+            }
+
+            if (AchievementManager.Instance != null)
+            {
+                AchievementManager.Instance.ReportProgress(
+                    QuestObjectiveType.DefeatAdventurer,
+                    1,
+                    eventId: "KILL_A_" + killId);
+                realTimeAchKillsReported++;
+            }
+
+            RefreshLiveScore();
+            Notify();
         }
 
         private void OnAdventurerSpawned(AdventurerActor actor)
@@ -555,6 +587,7 @@ namespace DreamDungeon
             int totalBossesKilled = bossesDefeatedCount + (waveManager != null ? waveManager.BossUnitDefeatedCount : 0);
             int elitesKilled = waveManager != null ? waveManager.EliteDefeatedCount : 0;
             int normalsKilled = waveManager != null ? Mathf.Max(0, waveManager.DefeatedCount - elitesKilled) : 0;
+            BattleSession.MarkRealTimeKillsReported(realTimeQuestKillsReported, realTimeAchKillsReported);
 
             if (BattleSession.IsEndlessBattle)
             {
@@ -657,13 +690,14 @@ namespace DreamDungeon
                     CoreMaxHP,
                     grantImmediateCurrency: false);
 
-                BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount,
-                    breakdown.TotalGold, breakdown.TotalSoul, breakdown.TotalEXP,
-                    breakdown.IsFirstClear, breakdown.IsPerfectClear);
-
                 int bossDefeatedForProg = (!string.IsNullOrWhiteSpace(BattleSession.StageBossId) && victory)
                     ? Mathf.Max(1, bossesDefeatedCount)
                     : bossesDefeatedCount;
+                BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount,
+                    breakdown.TotalGold, breakdown.TotalSoul, breakdown.TotalEXP,
+                    breakdown.IsFirstClear, breakdown.IsPerfectClear,
+                    bossesDefeated: bossDefeatedForProg);
+
                 DungeonProgressionManager.Instance?.RecordRaidResult(victory, CurrentWave, waveManager.DefeatedCount, bossDefeatedForProg);
                 RefreshLiveScore();
                 TrackRaidOutcomeAnalytics(victory, CurrentWave, liveScore);
@@ -680,13 +714,15 @@ namespace DreamDungeon
             float soulMult = DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance.GetSoulMultiplier() : 1.0f;
 
             BattleRewardResult reward = BattleRewardCalculator.Calculate(victory, CurrentWave, waveManager.DefeatedCount, configuration, goldMult, soulMult, bossesDefeatedCount);
-            BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount, reward.Gold, reward.Soul, reward.Exp);
+            BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount, reward.Gold, reward.Soul, reward.Exp, bossesDefeated: bossesDefeatedCount);
 
             DungeonProgressionManager.Instance?.RecordRaidResult(victory, CurrentWave, waveManager.DefeatedCount, bossesDefeatedCount);
             DungeonProgressionManager.Instance?.AddExp(reward.Exp);
 
-            QuestManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, waveManager.DefeatedCount, bossesDefeatedCount);
-            AchievementManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, waveManager.DefeatedCount, bossesDefeatedCount);
+            int remainingQuestKills = Mathf.Max(0, waveManager.DefeatedCount - realTimeQuestKillsReported);
+            int remainingAchKills = Mathf.Max(0, waveManager.DefeatedCount - realTimeAchKillsReported);
+            QuestManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, remainingQuestKills, bossesDefeatedCount);
+            AchievementManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, remainingAchKills, bossesDefeatedCount);
 
             RefreshLiveScore();
             TrackRaidOutcomeAnalytics(victory, CurrentWave, liveScore);
@@ -840,6 +876,8 @@ namespace DreamDungeon
             worldTiles.Clear();
             dungeonRenderer?.Clear();
             bossesDefeatedCount = 0;
+            realTimeQuestKillsReported = 0;
+            realTimeAchKillsReported = 0;
             initialized = false;
             state = BattleState.Preparing;
             statusMessage = "Idle";

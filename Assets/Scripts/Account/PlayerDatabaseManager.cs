@@ -447,33 +447,71 @@ namespace DreamDungeon
             if (model.statisticsData == null) model.statisticsData = new PlayerStatisticsRecord();
             if (model.settingsData == null) model.settingsData = new GameSettingsRecord();
 
-            if (CurrencyManager.Instance != null)
+            if (CrystalManager.Instance != null)
             {
-                model.currencyData.gold = CurrencyManager.Instance.Gold;
-                model.currencyData.soul = CurrencyManager.Instance.Soul;
-                // Crystal balance is authoritative via CrystalManager -> model.currencyData.crystalBalance
-                if (CrystalManager.Instance != null)
-                {
-                    model.currencyData.crystalBalance = CrystalManager.Instance.CrystalBalance;
-                }
+                model.currencyData.crystalBalance = CrystalManager.Instance.CrystalBalance;
             }
 
-            if (DungeonProgressionManager.Instance != null)
+            SelectedGameMode activeMode = SaveManager.ActiveSaveMode;
+            if (SaveManager.Instance != null && RoomManager.Instance != null)
             {
-                var progData = DungeonProgressionManager.Instance.ExportData();
-                model.dungeonData.dungeonLevel = progData.dungeonLevel;
-                model.progressionData.playerLevel = progData.dungeonLevel;
-                model.progressionData.exp = progData.currentExp;
-                model.progressionData.dungeonProgressionJson = JsonUtility.ToJson(progData, false);
-                model.progressionData.unlockedMonsters = new List<string>(progData.unlockedMonsterIds);
-                model.dungeonData.unlockedRooms = new List<string>(progData.unlockedRoomIds);
+                DungeonSaveData modeSave = SaveManager.Instance.BuildCurrentModeSaveData();
+                model.SetModeSaveSlot(activeMode, modeSave.saveTimestamp, JsonUtility.ToJson(modeSave, false));
+            }
 
-                model.statisticsData.totalRaids = progData.totalRaids;
-                model.statisticsData.totalVictories = progData.totalVictories;
-                model.statisticsData.totalDefeats = progData.totalDefeats;
-                model.statisticsData.totalBossesDefeated = progData.totalBossesDefeated;
-                model.statisticsData.highestWaveCleared = progData.highestWaveCleared;
-                model.statisticsData.totalExpEarned = progData.totalExpEarned;
+            // Only mirror legacy top-level dungeon/currency/progression fields for Campaign so modes never overwrite each other
+            if (activeMode == SelectedGameMode.Campaign)
+            {
+                if (CurrencyManager.Instance != null)
+                {
+                    model.currencyData.gold = CurrencyManager.Instance.Gold;
+                    model.currencyData.soul = CurrencyManager.Instance.Soul;
+                }
+
+                if (DungeonProgressionManager.Instance != null)
+                {
+                    var progData = DungeonProgressionManager.Instance.ExportData();
+                    model.dungeonData.dungeonLevel = progData.dungeonLevel;
+                    model.progressionData.playerLevel = progData.dungeonLevel;
+                    model.progressionData.exp = progData.currentExp;
+                    model.progressionData.dungeonProgressionJson = JsonUtility.ToJson(progData, false);
+                    model.progressionData.unlockedMonsters = new List<string>(progData.unlockedMonsterIds);
+                    model.dungeonData.unlockedRooms = new List<string>(progData.unlockedRoomIds);
+
+                    model.statisticsData.totalRaids = progData.totalRaids;
+                    model.statisticsData.totalVictories = progData.totalVictories;
+                    model.statisticsData.totalDefeats = progData.totalDefeats;
+                    model.statisticsData.totalBossesDefeated = progData.totalBossesDefeated;
+                    model.statisticsData.highestWaveCleared = progData.highestWaveCleared;
+                    model.statisticsData.totalExpEarned = progData.totalExpEarned;
+                }
+
+                if (DungeonCoreUpgradeManager.Instance != null)
+                    model.dungeonData.dungeonCoreLevel = DungeonCoreUpgradeManager.Instance.CoreLevel;
+                if (DungeonExpansionManager.Instance != null)
+                    model.dungeonData.gridDimension = DungeonExpansionManager.Instance.CurrentDimension;
+                if (DungeonFacilityManager.Instance != null)
+                {
+                    model.dungeonData.facilityGoldLevel = DungeonFacilityManager.Instance.GoldFacilityLevel;
+                    model.dungeonData.facilitySoulLevel = DungeonFacilityManager.Instance.SoulFacilityLevel;
+                    model.dungeonData.facilityCapacityLevel = DungeonFacilityManager.Instance.CapacityFacilityLevel;
+                }
+
+                if (RoomManager.Instance != null)
+                {
+                    model.dungeonData.dungeonLayoutJson = RoomManager.Instance.LayoutToJson();
+                    model.dungeonData.placedMonsters.Clear();
+                    if (RoomManager.Instance.Layout?.monsters != null)
+                    {
+                        foreach (var m in RoomManager.Instance.Layout.monsters)
+                            if (m != null) model.dungeonData.placedMonsters.Add(m.monsterId);
+                    }
+                }
+
+                var roomInv = FindAnyObjectByType<RoomInventoryManager>();
+                if (roomInv != null) model.dungeonData.roomInventoryJson = roomInv.ToJson();
+                var monInv = FindAnyObjectByType<MonsterInventoryManager>();
+                if (monInv != null) model.dungeonData.monsterInventoryJson = monInv.ToJson();
             }
 
             // Capture Game Settings (Audio & Graphics)
@@ -492,33 +530,6 @@ namespace DreamDungeon
             {
                 model.notificationData = NotificationManager.Instance.ExportSaveData();
             }
-
-            if (DungeonCoreUpgradeManager.Instance != null)
-                model.dungeonData.dungeonCoreLevel = DungeonCoreUpgradeManager.Instance.CoreLevel;
-            if (DungeonExpansionManager.Instance != null)
-                model.dungeonData.gridDimension = DungeonExpansionManager.Instance.CurrentDimension;
-            if (DungeonFacilityManager.Instance != null)
-            {
-                model.dungeonData.facilityGoldLevel = DungeonFacilityManager.Instance.GoldFacilityLevel;
-                model.dungeonData.facilitySoulLevel = DungeonFacilityManager.Instance.SoulFacilityLevel;
-                model.dungeonData.facilityCapacityLevel = DungeonFacilityManager.Instance.CapacityFacilityLevel;
-            }
-
-            if (RoomManager.Instance != null)
-            {
-                model.dungeonData.dungeonLayoutJson = RoomManager.Instance.LayoutToJson();
-                model.dungeonData.placedMonsters.Clear();
-                if (RoomManager.Instance.Layout?.monsters != null)
-                {
-                    foreach (var m in RoomManager.Instance.Layout.monsters)
-                        if (m != null) model.dungeonData.placedMonsters.Add(m.monsterId);
-                }
-            }
-
-            var roomInv = FindAnyObjectByType<RoomInventoryManager>();
-            if (roomInv != null) model.dungeonData.roomInventoryJson = roomInv.ToJson();
-            var monInv = FindAnyObjectByType<MonsterInventoryManager>();
-            if (monInv != null) model.dungeonData.monsterInventoryJson = monInv.ToJson();
 
             if (CampaignManager.Instance != null)
             {
@@ -552,37 +563,6 @@ namespace DreamDungeon
                     model.currencyData.totalCrystalSpent);
             }
 
-            if (CurrencyManager.Instance != null && model.currencyData != null)
-            {
-                CurrencyManager.Instance.SetGold(model.currencyData.gold);
-                CurrencyManager.Instance.SetSoul(model.currencyData.soul);
-                CurrencyManager.Instance.SyncAuthoritativeCrystal(model.currencyData.crystalBalance);
-            }
-
-            if (DungeonProgressionManager.Instance != null && model.progressionData != null)
-            {
-                DungeonProgressionData progData = null;
-                if (!string.IsNullOrEmpty(model.progressionData.dungeonProgressionJson))
-                {
-                    progData = JsonUtility.FromJson<DungeonProgressionData>(model.progressionData.dungeonProgressionJson);
-                }
-                if (progData == null)
-                {
-                    progData = new DungeonProgressionData
-                    {
-                        dungeonLevel = Mathf.Max(1, model.progressionData.playerLevel),
-                        currentExp = Mathf.Max(0, model.progressionData.exp),
-                        totalExpEarned = model.statisticsData != null ? model.statisticsData.totalExpEarned : 0,
-                        totalRaids = model.statisticsData != null ? model.statisticsData.totalRaids : 0,
-                        totalVictories = model.statisticsData != null ? model.statisticsData.totalVictories : 0,
-                        totalDefeats = model.statisticsData != null ? model.statisticsData.totalDefeats : 0,
-                        totalBossesDefeated = model.statisticsData != null ? model.statisticsData.totalBossesDefeated : 0,
-                        highestWaveCleared = model.statisticsData != null ? model.statisticsData.highestWaveCleared : 0
-                    };
-                }
-                DungeonProgressionManager.Instance.ImportData(progData);
-            }
-
             if (model.settingsData != null)
             {
                 if (AudioManager.Instance != null)
@@ -608,25 +588,86 @@ namespace DreamDungeon
                 NotificationManager.Instance.ImportSaveData(model.notificationData);
             }
 
-            if (DungeonCoreUpgradeManager.Instance != null && model.dungeonData != null)
-                DungeonCoreUpgradeManager.Instance.SetLevel(Mathf.Max(1, model.dungeonData.dungeonCoreLevel));
+            // Apply per-mode dungeon, progression, currency (Gold/Soul), upgrades & inventories
+            SelectedGameMode activeMode = SaveManager.ActiveSaveMode;
+            ModeSaveSlotRecord modeSlot = model.GetModeSaveSlot(activeMode);
+            if (modeSlot != null && !string.IsNullOrEmpty(modeSlot.dungeonSaveJson))
+            {
+                try
+                {
+                    var slotSave = JsonUtility.FromJson<DungeonSaveData>(modeSlot.dungeonSaveJson);
+                    if (slotSave != null)
+                    {
+                        if (SaveManager.Instance != null)
+                        {
+                            SaveManager.Instance.ApplyModeSaveData(slotSave);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[PlayerDatabaseManager] Failed to apply mode save slot '{activeMode}': {ex.Message}");
+                }
+            }
+            else if (activeMode == SelectedGameMode.Campaign)
+            {
+                // Legacy Campaign fallback
+                if (CurrencyManager.Instance != null && model.currencyData != null)
+                {
+                    CurrencyManager.Instance.SetGold(model.currencyData.gold);
+                    CurrencyManager.Instance.SetSoul(model.currencyData.soul);
+                    CurrencyManager.Instance.SyncAuthoritativeCrystal(model.currencyData.crystalBalance);
+                }
 
-            if (DungeonExpansionManager.Instance != null && model.dungeonData != null)
-                DungeonExpansionManager.Instance.SetDimension(Mathf.Max(9, model.dungeonData.gridDimension));
+                if (DungeonProgressionManager.Instance != null && model.progressionData != null)
+                {
+                    DungeonProgressionData progData = null;
+                    if (!string.IsNullOrEmpty(model.progressionData.dungeonProgressionJson))
+                    {
+                        progData = JsonUtility.FromJson<DungeonProgressionData>(model.progressionData.dungeonProgressionJson);
+                    }
+                    if (progData == null)
+                    {
+                        progData = new DungeonProgressionData
+                        {
+                            dungeonLevel = Mathf.Max(1, model.progressionData.playerLevel),
+                            currentExp = Mathf.Max(0, model.progressionData.exp),
+                            totalExpEarned = model.statisticsData != null ? model.statisticsData.totalExpEarned : 0,
+                            totalRaids = model.statisticsData != null ? model.statisticsData.totalRaids : 0,
+                            totalVictories = model.statisticsData != null ? model.statisticsData.totalVictories : 0,
+                            totalDefeats = model.statisticsData != null ? model.statisticsData.totalDefeats : 0,
+                            totalBossesDefeated = model.statisticsData != null ? model.statisticsData.totalBossesDefeated : 0,
+                            highestWaveCleared = model.statisticsData != null ? model.statisticsData.highestWaveCleared : 0
+                        };
+                    }
+                    DungeonProgressionManager.Instance.ImportData(progData);
+                }
 
-            if (DungeonFacilityManager.Instance != null && model.dungeonData != null)
-                DungeonFacilityManager.Instance.SetLevels(
-                    Mathf.Max(1, model.dungeonData.facilityGoldLevel),
-                    Mathf.Max(1, model.dungeonData.facilitySoulLevel),
-                    Mathf.Max(1, model.dungeonData.facilityCapacityLevel));
+                if (DungeonCoreUpgradeManager.Instance != null && model.dungeonData != null)
+                    DungeonCoreUpgradeManager.Instance.SetLevel(Mathf.Max(1, model.dungeonData.dungeonCoreLevel));
 
-            if (RoomManager.Instance != null && !string.IsNullOrEmpty(model.dungeonData?.dungeonLayoutJson))
-                RoomManager.Instance.LoadLayoutJson(model.dungeonData.dungeonLayoutJson, out _);
+                if (DungeonExpansionManager.Instance != null && model.dungeonData != null)
+                    DungeonExpansionManager.Instance.SetDimension(Mathf.Max(9, model.dungeonData.gridDimension));
 
-            if (!string.IsNullOrEmpty(model.dungeonData?.roomInventoryJson))
-                FindAnyObjectByType<RoomInventoryManager>()?.LoadFromJson(model.dungeonData.roomInventoryJson, out _);
-            if (!string.IsNullOrEmpty(model.dungeonData?.monsterInventoryJson))
-                FindAnyObjectByType<MonsterInventoryManager>()?.LoadFromJson(model.dungeonData.monsterInventoryJson, out _);
+                if (DungeonFacilityManager.Instance != null && model.dungeonData != null)
+                    DungeonFacilityManager.Instance.SetLevels(
+                        Mathf.Max(1, model.dungeonData.facilityGoldLevel),
+                        Mathf.Max(1, model.dungeonData.facilitySoulLevel),
+                        Mathf.Max(1, model.dungeonData.facilityCapacityLevel));
+
+                if (RoomManager.Instance != null && !string.IsNullOrEmpty(model.dungeonData?.dungeonLayoutJson))
+                    RoomManager.Instance.LoadLayoutJson(model.dungeonData.dungeonLayoutJson, out _);
+
+                if (!string.IsNullOrEmpty(model.dungeonData?.roomInventoryJson))
+                    FindAnyObjectByType<RoomInventoryManager>()?.LoadFromJson(model.dungeonData.roomInventoryJson, out _);
+                if (!string.IsNullOrEmpty(model.dungeonData?.monsterInventoryJson))
+                    FindAnyObjectByType<MonsterInventoryManager>()?.LoadFromJson(model.dungeonData.monsterInventoryJson, out _);
+            }
+            else if (CurrencyManager.Instance != null && model.currencyData != null)
+            {
+                // Fresh mode without an existing save yet: sync shared Crystal only
+                CurrencyManager.Instance.SyncAuthoritativeCrystal(model.currencyData.crystalBalance);
+            }
 
             if (CampaignManager.Instance != null && !string.IsNullOrEmpty(model.progressionData?.campaignSaveJson))
             {

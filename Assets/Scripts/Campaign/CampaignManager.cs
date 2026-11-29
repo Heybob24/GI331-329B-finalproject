@@ -532,6 +532,12 @@ namespace DreamDungeon
                     adventurersDefeated, bossesDefeated, coreHpRemaining, coreMaxHp,
                     false, false, region);
 
+                string defeatBattleId = string.IsNullOrWhiteSpace(battleResultId) ? resultKey : battleResultId.Trim();
+                int remainingQuestKillsDefeat = Mathf.Max(0, adventurersDefeated - BattleSession.RealTimeQuestKillsReported);
+                int remainingAchKillsDefeat = Mathf.Max(0, adventurersDefeated - BattleSession.RealTimeAchKillsReported);
+                QuestManager.Instance?.NotifyBattleResult(defeatBattleId, false, wavesCleared, remainingQuestKillsDefeat, bossesDefeated);
+                AchievementManager.Instance?.NotifyBattleResult(defeatBattleId, false, wavesCleared, remainingAchKillsDefeat, bossesDefeated);
+
                 OnStageDefeated?.Invoke(stage);
                 OnCampaignUpdated?.Invoke();
                 PersistCampaignProgressImmediately();
@@ -604,8 +610,11 @@ namespace DreamDungeon
 
             // Notify Quest & Achievement systems
             int bossCount = (!string.IsNullOrWhiteSpace(stage.bossId) || bossesDefeated > 0) ? Mathf.Max(1, bossesDefeated) : 0;
-            QuestManager.Instance?.NotifyBattleResult(resultKey, true, wavesCleared, adventurersDefeated, bossCount);
-            AchievementManager.Instance?.NotifyBattleResult(resultKey, true, wavesCleared, adventurersDefeated, bossCount);
+            string victoryBattleId = string.IsNullOrWhiteSpace(battleResultId) ? resultKey : battleResultId.Trim();
+            int remainingQuestKills = Mathf.Max(0, adventurersDefeated - BattleSession.RealTimeQuestKillsReported);
+            int remainingAchKills = Mathf.Max(0, adventurersDefeated - BattleSession.RealTimeAchKillsReported);
+            QuestManager.Instance?.NotifyBattleResult(victoryBattleId, true, wavesCleared, remainingQuestKills, bossCount);
+            AchievementManager.Instance?.NotifyBattleResult(victoryBattleId, true, wavesCleared, remainingAchKills, bossCount);
 
             OnStageCompleted?.Invoke(stage, breakdown);
             OnCampaignUpdated?.Invoke();

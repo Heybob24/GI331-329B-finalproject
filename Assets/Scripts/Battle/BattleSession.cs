@@ -56,7 +56,15 @@ namespace DreamDungeon
         public static int LastRunScore { get; private set; }
         public static int LastRunElitesDefeated { get; private set; }
         public static int LastRunBossesDefeated { get; private set; }
+        public static int RealTimeQuestKillsReported { get; private set; }
+        public static int RealTimeAchKillsReported { get; private set; }
         public static float LastRunDurationSeconds { get; private set; }
+
+        public static void MarkRealTimeKillsReported(int questKills, int achKills)
+        {
+            RealTimeQuestKillsReported = Mathf.Max(0, questKills);
+            RealTimeAchKillsReported = Mathf.Max(0, achKills);
+        }
         public static bool IsNewRecordResult { get; private set; }
         public static bool ReturnToEndlessMenuPending { get; private set; }
         public static bool ReturnToChallengeMenuPending { get; private set; }
@@ -76,6 +84,7 @@ namespace DreamDungeon
             ActiveGameMode = GameModeType.StandardRaid;
             ChallengeId = null;
             LastRunScore = 0; LastRunElitesDefeated = 0; LastRunBossesDefeated = 0; LastRunDurationSeconds = 0f;
+            RealTimeQuestKillsReported = 0; RealTimeAchKillsReported = 0;
             IsNewRecordResult = false;
             ReturnToEndlessMenuPending = false;
             ReturnToChallengeMenuPending = false;
@@ -185,6 +194,8 @@ namespace DreamDungeon
             LastRunScore = 0;
             LastRunElitesDefeated = 0;
             LastRunBossesDefeated = 0;
+            RealTimeQuestKillsReported = 0;
+            RealTimeAchKillsReported = 0;
             LastRunDurationSeconds = 0f;
             IsNewRecordResult = false;
             ReturnToEndlessMenuPending = false;
@@ -235,12 +246,14 @@ namespace DreamDungeon
             }
             if (QuestManager.Instance != null)
             {
-                QuestManager.Instance.NotifyBattleResult(rewardId, Won, WaveReached, DefeatedCount, LastRunBossesDefeated);
+                int remainingQuestKills = Mathf.Max(0, DefeatedCount - RealTimeQuestKillsReported);
+                QuestManager.Instance.NotifyBattleResult(rewardId, Won, WaveReached, remainingQuestKills, LastRunBossesDefeated);
                 QuestManager.Instance.SyncCumulativeObjectives();
             }
             if (AchievementManager.Instance != null)
             {
-                AchievementManager.Instance.NotifyBattleResult(rewardId, Won, WaveReached, DefeatedCount, LastRunBossesDefeated);
+                int remainingAchKills = Mathf.Max(0, DefeatedCount - RealTimeAchKillsReported);
+                AchievementManager.Instance.NotifyBattleResult(rewardId, Won, WaveReached, remainingAchKills, LastRunBossesDefeated);
                 AchievementManager.Instance.SyncCumulativeObjectives();
             }
             RewardClaimed = true; ReturnPending = false; RestoredThisSceneLoad = true; LayoutJson = null;

@@ -304,10 +304,29 @@ namespace DreamDungeon
             if (anyChanged)
             {
                 OnQuestsUpdated?.Invoke();
-                SaveManager.Instance?.SaveGame();
+                PersistQuestProgressImmediately();
             }
 
             return anyChanged;
+        }
+
+        private void PersistQuestProgressImmediately()
+        {
+            if (SaveManager.Instance != null)
+            {
+                SaveManager.Instance.SaveGame();
+                return;
+            }
+            try
+            {
+                var state = ExportSaveState();
+                PlayerPrefs.SetString(SaveManager.GetScopedKey(SaveManager.PermanentQuestSaveKey), JsonUtility.ToJson(state, false));
+                PlayerPrefs.Save();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[QuestManager] Failed to persist quest progress: {ex.Message}");
+            }
         }
 
         public void NotifyBattleResult(string battleResultId, bool victory, int wavesCompleted, int adventurersDefeated, int bossesDefeated)
@@ -332,6 +351,7 @@ namespace DreamDungeon
             {
                 ReportObjectiveProgress(QuestObjectiveType.DefeatBoss, Mathf.Max(1, bossesDefeated));
             }
+            PersistQuestProgressImmediately();
         }
 
         private static bool HasPlacedBossInCurrentLayout()

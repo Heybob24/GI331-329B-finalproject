@@ -78,8 +78,16 @@ namespace DreamDungeon
         {
             SelectedGameModeManager mgr = SelectedGameModeManager.EnsureInstance();
 
-            // Live Currency values (never hardcoded)
-            int gold = CurrencyManager.Instance != null ? CurrencyManager.Instance.Gold : 0;
+            // Live Currency values per selected mode (Crystal is shared account-wide; Gold is per-mode)
+            int gold = 1000;
+            if (SaveManager.TryPeekModeSave(mgr.CurrentMode, out DungeonSaveData modeSave) && modeSave != null)
+            {
+                gold = modeSave.gold;
+            }
+            else if (CurrencyManager.Instance != null && mgr.CurrentMode == SaveManager.ActiveSaveMode)
+            {
+                gold = CurrencyManager.Instance.Gold;
+            }
             int crystal = CrystalManager.Instance != null
                 ? CrystalManager.Instance.CrystalBalance
                 : (CurrencyManager.Instance != null ? CurrencyManager.Instance.Crystal : 0);
@@ -134,17 +142,7 @@ namespace DreamDungeon
 
             SelectedGameModeManager mgr = SelectedGameModeManager.EnsureInstance();
             mgr.SelectMode(mode);
-
-            bool hasExistingCloudDungeon = PlayerDatabaseManager.Instance?.CurrentData?.dungeonData != null &&
-                                           !string.IsNullOrEmpty(PlayerDatabaseManager.Instance.CurrentData.dungeonData.dungeonLayoutJson);
-            bool hasLocalSave = SaveManager.Instance != null && SaveManager.Instance.HasSave();
-
-            if (!hasExistingCloudDungeon && !hasLocalSave)
-            {
-                GameManager.RequestNewGame();
-                BattleSession.Reset();
-                mgr.ApplyModeToBattleSession();
-            }
+            mgr.ApplyModeToBattleSession();
 
             SceneLoader.Load("DungeonEditor");
         }

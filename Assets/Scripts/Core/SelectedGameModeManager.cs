@@ -189,6 +189,16 @@ namespace DreamDungeon
 
         public string GetModeLiveProgressSummary(SelectedGameMode mode)
         {
+            int savedLevel = 1;
+            int savedDim = 9;
+            if (SaveManager.TryPeekModeSave(mode, out DungeonSaveData modeSave) && modeSave != null)
+            {
+                if (modeSave.progression != null && modeSave.progression.dungeonLevel > 0)
+                    savedLevel = modeSave.progression.dungeonLevel;
+                if (modeSave.gridDimension >= 9)
+                    savedDim = modeSave.gridDimension;
+            }
+
             switch (mode)
             {
                 case SelectedGameMode.Campaign:
@@ -199,13 +209,13 @@ namespace DreamDungeon
                         : "forest_stage_1";
                     CampaignStageData stage = CampaignManager.Instance != null ? CampaignManager.Instance.GetStage(stageId) : null;
                     string stageName = stage != null ? stage.stageName : "Stage 1-1";
-                    return $"Current: {stageName}  •  Victories: {victories}";
+                    return $"Lv.{savedLevel}  •  {stageName}  •  Victories: {victories}";
                 }
                 case SelectedGameMode.Endless:
                 {
                     int bestWave = EndlessChallengeManager.Instance != null ? EndlessChallengeManager.Instance.HighestEndlessWave : 0;
                     int bestScore = EndlessChallengeManager.Instance != null ? EndlessChallengeManager.Instance.HighestEndlessScore : 0;
-                    return $"Highest Wave: {bestWave}  •  Best Score: {bestScore:N0}";
+                    return $"Lv.{savedLevel}  •  Best Wave: {bestWave}  •  Score: {bestScore:N0}";
                 }
                 case SelectedGameMode.Challenge:
                 {
@@ -221,13 +231,15 @@ namespace DreamDungeon
                                 cleared++;
                         }
                     }
-                    return $"Completed: {cleared} / {total} Challenges";
+                    return $"Lv.{savedLevel}  •  Completed: {cleared} / {total} Challenges";
                 }
                 case SelectedGameMode.Custom:
                 default:
                 {
-                    int dim = DungeonExpansionManager.Instance != null ? DungeonExpansionManager.Instance.CurrentDimension : 9;
-                    return $"Free Sandbox Builder  •  Grid {dim}x{dim}";
+                    int dim = DungeonExpansionManager.Instance != null && SaveManager.ActiveSaveMode == SelectedGameMode.Custom
+                        ? DungeonExpansionManager.Instance.CurrentDimension
+                        : savedDim;
+                    return $"Lv.{savedLevel}  •  Free Sandbox  •  Grid {dim}x{dim}";
                 }
             }
         }

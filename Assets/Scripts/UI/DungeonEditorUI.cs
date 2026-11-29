@@ -114,7 +114,7 @@ namespace DreamDungeon
 
             Wire("BackButton", () =>
             {
-                SaveManager.Instance?.SaveGame();
+                (SaveManager.Instance ?? FindAnyObjectByType<SaveManager>())?.SaveGame();
                 SelectedGameModeManager.RequestReturnToModeSelect();
                 SceneLoader.Load("MainMenu");
             });
@@ -396,8 +396,24 @@ namespace DreamDungeon
                     }
                 }
 
-                if (builderObj.GetComponent<QuestManager>() == null) builderObj.AddComponent<QuestManager>();
-                if (builderObj.GetComponent<AchievementManager>() == null) builderObj.AddComponent<AchievementManager>();
+                if (QuestManager.Instance == null)
+                {
+                    QuestManager existingQuest = FindAnyObjectByType<QuestManager>();
+                    if (existingQuest == null)
+                    {
+                        GameObject questObj = new GameObject("QuestManager");
+                        questObj.AddComponent<QuestManager>();
+                    }
+                }
+                if (AchievementManager.Instance == null)
+                {
+                    AchievementManager existingAch = FindAnyObjectByType<AchievementManager>();
+                    if (existingAch == null)
+                    {
+                        GameObject achObj = new GameObject("AchievementManager");
+                        achObj.AddComponent<AchievementManager>();
+                    }
+                }
                 if (builderObj.GetComponent<DifficultyManager>() == null) builderObj.AddComponent<DifficultyManager>();
                 if (builderObj.GetComponent<WorldMapManager>() == null) builderObj.AddComponent<WorldMapManager>();
                 if (builderObj.GetComponent<CampaignManager>() == null) builderObj.AddComponent<CampaignManager>();

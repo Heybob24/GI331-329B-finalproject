@@ -103,6 +103,14 @@ namespace DreamDungeon
     }
 
     [Serializable]
+    public sealed class ModeSaveSlotRecord
+    {
+        public string modeKey = string.Empty;
+        public long saveTimestamp = 0;
+        public string dungeonSaveJson = string.Empty;
+    }
+
+    [Serializable]
     public sealed class PlayerDataModel
     {
         public int schemaVersion = 2;
@@ -118,6 +126,42 @@ namespace DreamDungeon
         public GameSettingsRecord settingsData = new GameSettingsRecord();
         public NotificationSaveContainer notificationData = new NotificationSaveContainer();
         public List<CrystalPurchaseRecord> purchaseHistory = new List<CrystalPurchaseRecord>();
+        public List<ModeSaveSlotRecord> modeSaveSlots = new List<ModeSaveSlotRecord>();
+
+        public ModeSaveSlotRecord GetModeSaveSlot(SelectedGameMode mode)
+        {
+            if (modeSaveSlots == null) return null;
+            string key = mode.ToString();
+            for (int i = 0; i < modeSaveSlots.Count; i++)
+            {
+                if (modeSaveSlots[i] != null && string.Equals(modeSaveSlots[i].modeKey, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    return modeSaveSlots[i];
+                }
+            }
+            return null;
+        }
+
+        public void SetModeSaveSlot(SelectedGameMode mode, long timestamp, string dungeonSaveJson)
+        {
+            if (modeSaveSlots == null) modeSaveSlots = new List<ModeSaveSlotRecord>();
+            string key = mode.ToString();
+            for (int i = 0; i < modeSaveSlots.Count; i++)
+            {
+                if (modeSaveSlots[i] != null && string.Equals(modeSaveSlots[i].modeKey, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    modeSaveSlots[i].saveTimestamp = timestamp;
+                    modeSaveSlots[i].dungeonSaveJson = dungeonSaveJson ?? string.Empty;
+                    return;
+                }
+            }
+            modeSaveSlots.Add(new ModeSaveSlotRecord
+            {
+                modeKey = key,
+                saveTimestamp = timestamp,
+                dungeonSaveJson = dungeonSaveJson ?? string.Empty
+            });
+        }
 
         public static PlayerDataModel CreateInitial(PlayerProfile profile, string deviceId)
         {

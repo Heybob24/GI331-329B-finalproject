@@ -90,9 +90,10 @@ namespace DreamDungeon.Editor
             string androidLibRoot = "Assets/Plugins/Android/DreamDungeonShare.androidlib";
             bool androidLibPresent =
                 File.Exists($"{androidLibRoot}/AndroidManifest.xml") &&
-                File.Exists($"{androidLibRoot}/project.properties") &&
-                File.Exists($"{androidLibRoot}/src/com/dreamdungeon/share/DreamDungeonFileProvider.java") &&
-                File.Exists($"{androidLibRoot}/src/com/dreamdungeon/share/DreamDungeonShareBridge.java");
+                File.Exists($"{androidLibRoot}/build.gradle") &&
+                File.Exists($"{androidLibRoot}/consumer-rules.pro") &&
+                File.Exists($"{androidLibRoot}/src/main/java/com/dreamdungeon/share/DreamDungeonFileProvider.java") &&
+                File.Exists($"{androidLibRoot}/src/main/java/com/dreamdungeon/share/DreamDungeonShareBridge.java");
             Check("Android FileProvider & Share Bridge", androidLibPresent, androidLibRoot);
 
             Debug.Log($"[ScreenshotSystemTests] Summary: {passed} passed, {failed} failed.");

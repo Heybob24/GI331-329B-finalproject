@@ -107,7 +107,19 @@ namespace DreamDungeon
                 SelectedGameModeManager.Instance.OnGameModeChanged -= OnModeChanged;
                 SelectedGameModeManager.Instance.OnDifficultyChanged -= OnDifficultyChanged;
             }
+            if (SaveManager.Instance != null)
+            {
+                SaveManager.Instance.OnGameLoaded -= RefreshAll;
+            }
+            if (DungeonProgressionManager.Instance != null)
+            {
+                DungeonProgressionManager.Instance.OnLevelUp -= OnProgressionLevelChanged;
+                DungeonProgressionManager.Instance.OnExpChanged -= OnProgressionExpChanged;
+            }
         }
+
+        private void OnProgressionLevelChanged(int _) => RefreshAll();
+        private void OnProgressionExpChanged(int _, int __) => RefreshInfoPanel();
 
         private void SubscribeEvents()
         {
@@ -127,6 +139,18 @@ namespace DreamDungeon
             {
                 SelectedGameModeManager.Instance.OnGameModeChanged += OnModeChanged;
                 SelectedGameModeManager.Instance.OnDifficultyChanged += OnDifficultyChanged;
+            }
+            if (SaveManager.Instance != null)
+            {
+                SaveManager.Instance.OnGameLoaded -= RefreshAll;
+                SaveManager.Instance.OnGameLoaded += RefreshAll;
+            }
+            if (DungeonProgressionManager.Instance != null)
+            {
+                DungeonProgressionManager.Instance.OnLevelUp -= OnProgressionLevelChanged;
+                DungeonProgressionManager.Instance.OnLevelUp += OnProgressionLevelChanged;
+                DungeonProgressionManager.Instance.OnExpChanged -= OnProgressionExpChanged;
+                DungeonProgressionManager.Instance.OnExpChanged += OnProgressionExpChanged;
             }
         }
 
@@ -910,7 +934,7 @@ namespace DreamDungeon
             isBusyAction = true;
 
             // Preserve Dungeon Layout, Selected Game Mode, and Resources before returning
-            SaveManager.Instance?.SaveGame();
+            (SaveManager.Instance ?? FindAnyObjectByType<SaveManager>())?.SaveGame();
             SelectedGameModeManager.RequestReturnToModeSelect();
             SceneLoader.Load("MainMenu");
         }

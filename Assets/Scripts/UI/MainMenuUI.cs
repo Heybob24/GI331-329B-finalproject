@@ -131,15 +131,6 @@ namespace DreamDungeon
                 return;
             }
 
-            bool hasExistingCloudDungeon = PlayerDatabaseManager.Instance?.CurrentData?.dungeonData != null &&
-                                           !string.IsNullOrEmpty(PlayerDatabaseManager.Instance.CurrentData.dungeonData.dungeonLayoutJson);
-            bool hasLocalSave = SaveManager.Instance != null && SaveManager.Instance.HasSave();
-
-            if (!hasExistingCloudDungeon && !hasLocalSave)
-            {
-                GameManager.RequestNewGame();
-                BattleSession.Reset();
-            }
             SceneLoader.Load("DungeonEditor");
         }
 

@@ -488,7 +488,8 @@ namespace DreamDungeon
             }
 
             // Report Milestone 7 & 9 Quest and Achievement events (once per runResultId)
-            ReportEndlessQuestsAndAchievements(resultKey, safeWaveReached, safeWavesCleared, safeNormal, safeElites, safeBosses, score.TotalScore);
+            string endlessBattleId = string.IsNullOrWhiteSpace(runResultId) ? resultKey : runResultId.Trim();
+            ReportEndlessQuestsAndAchievements(resultKey, endlessBattleId, safeWaveReached, safeWavesCleared, safeNormal, safeElites, safeBosses, score.TotalScore);
 
             var outcome = new EndlessRunOutcome
             {
@@ -629,8 +630,18 @@ namespace DreamDungeon
                     GrantCurrencyAndExp(resultKey, finalGold, finalSoul, finalExp);
                 }
 
-                ReportChallengeQuestsAndAchievements(resultKey, challenge, safeWavesCleared, safeNormal, safeElites, safeBosses, score.TotalScore);
+                string challengeBattleId = string.IsNullOrWhiteSpace(runResultId) ? resultKey : runResultId.Trim();
+                ReportChallengeQuestsAndAchievements(resultKey, challengeBattleId, challenge, safeWavesCleared, safeNormal, safeElites, safeBosses, score.TotalScore);
                 OnLeaderboardScoreSubmitted?.Invoke(challenge.challengeId, score.TotalScore, safeWavesCleared);
+            }
+            else
+            {
+                string challengeBattleId = string.IsNullOrWhiteSpace(runResultId) ? resultKey : runResultId.Trim();
+                int totalEnemies = safeNormal + safeElites;
+                int remainingQuestKills = Mathf.Max(0, totalEnemies - BattleSession.RealTimeQuestKillsReported);
+                int remainingAchKills = Mathf.Max(0, totalEnemies - BattleSession.RealTimeAchKillsReported);
+                QuestManager.Instance?.NotifyBattleResult(challengeBattleId, false, safeWavesCleared, remainingQuestKills, safeBosses);
+                AchievementManager.Instance?.NotifyBattleResult(challengeBattleId, false, safeWavesCleared, remainingAchKills, safeBosses);
             }
 
             // Always restore runtime modifiers when run ends
@@ -709,13 +720,15 @@ namespace DreamDungeon
         }
 
         private static void ReportEndlessQuestsAndAchievements(
-            string resultKey, int waveReached, int wavesCompleted, int normalDefeated, int eliteDefeated, int bossesDefeated, int totalScore)
+            string resultKey, string battleResultId, int waveReached, int wavesCompleted, int normalDefeated, int eliteDefeated, int bossesDefeated, int totalScore)
         {
             int totalEnemies = normalDefeated + eliteDefeated;
+            int remainingQuestKills = Mathf.Max(0, totalEnemies - BattleSession.RealTimeQuestKillsReported);
+            int remainingAchKills = Mathf.Max(0, totalEnemies - BattleSession.RealTimeAchKillsReported);
 
             if (QuestManager.Instance != null)
             {
-                QuestManager.Instance.NotifyBattleResult(resultKey, wavesCompleted > 0, wavesCompleted, totalEnemies, bossesDefeated);
+                QuestManager.Instance.NotifyBattleResult(battleResultId, wavesCompleted > 0, wavesCompleted, remainingQuestKills, bossesDefeated);
                 QuestManager.Instance.ReportObjectiveProgress(QuestObjectiveType.CompleteEndlessRun, 1, eventId: resultKey + "_Q_RUN");
                 QuestManager.Instance.ReportObjectiveProgress(QuestObjectiveType.ReachEndlessWave, waveReached, eventId: resultKey + "_Q_WAVE", isAbsoluteValue: true);
                 if (eliteDefeated > 0)
@@ -728,7 +741,7 @@ namespace DreamDungeon
 
             if (AchievementManager.Instance != null)
             {
-                AchievementManager.Instance.NotifyBattleResult(resultKey, wavesCompleted > 0, wavesCompleted, totalEnemies, bossesDefeated);
+                AchievementManager.Instance.NotifyBattleResult(battleResultId, wavesCompleted > 0, wavesCompleted, remainingAchKills, bossesDefeated);
                 AchievementManager.Instance.ReportProgress(QuestObjectiveType.CompleteEndlessRun, 1, eventId: resultKey + "_A_RUN");
                 AchievementManager.Instance.ReportProgress(QuestObjectiveType.ReachEndlessWave, waveReached, eventId: resultKey + "_A_WAVE", isAbsoluteValue: true);
                 if (eliteDefeated > 0)
@@ -741,13 +754,15 @@ namespace DreamDungeon
         }
 
         private static void ReportChallengeQuestsAndAchievements(
-            string resultKey, ChallengeData challenge, int wavesCleared, int normalDefeated, int eliteDefeated, int bossesDefeated, int totalScore)
+            string resultKey, string battleResultId, ChallengeData challenge, int wavesCleared, int normalDefeated, int eliteDefeated, int bossesDefeated, int totalScore)
         {
             int totalEnemies = normalDefeated + eliteDefeated;
+            int remainingQuestKills = Mathf.Max(0, totalEnemies - BattleSession.RealTimeQuestKillsReported);
+            int remainingAchKills = Mathf.Max(0, totalEnemies - BattleSession.RealTimeAchKillsReported);
 
             if (QuestManager.Instance != null)
             {
-                QuestManager.Instance.NotifyBattleResult(resultKey, true, wavesCleared, totalEnemies, bossesDefeated);
+                QuestManager.Instance.NotifyBattleResult(battleResultId, true, wavesCleared, remainingQuestKills, bossesDefeated);
                 QuestManager.Instance.ReportObjectiveProgress(QuestObjectiveType.CompleteChallenge, 1, eventId: resultKey + "_Q_CHAL", targetFilterId: challenge.challengeId);
                 if (eliteDefeated > 0)
                     QuestManager.Instance.ReportObjectiveProgress(QuestObjectiveType.DefeatEndlessElite, eliteDefeated, eventId: resultKey + "_Q_CELITE");
@@ -757,7 +772,7 @@ namespace DreamDungeon
 
             if (AchievementManager.Instance != null)
             {
-                AchievementManager.Instance.NotifyBattleResult(resultKey, true, wavesCleared, totalEnemies, bossesDefeated);
+                AchievementManager.Instance.NotifyBattleResult(battleResultId, true, wavesCleared, remainingAchKills, bossesDefeated);
                 AchievementManager.Instance.ReportProgress(QuestObjectiveType.CompleteChallenge, 1, eventId: resultKey + "_A_CHAL");
                 if (eliteDefeated > 0)
                     AchievementManager.Instance.ReportProgress(QuestObjectiveType.DefeatEndlessElite, eliteDefeated, eventId: resultKey + "_A_CELITE");
