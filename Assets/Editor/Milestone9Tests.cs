@@ -252,8 +252,8 @@ namespace DreamDungeon.Tests
 
                 Assert(chUI.IsOpen && chUI.SpawnedCards.Count == 6, $"Expected 6 Challenge cards, got {chUI.SpawnedCards.Count}");
                 Assert(ecMgr.IsChallengeUnlocked("challenge_monster_survival", out _), "Challenge 1 must be unlocked at start");
-                Assert(!ecMgr.IsChallengeUnlocked("challenge_trap_master", out string lockReason) && !string.IsNullOrEmpty(lockReason), "Challenge 2 must be locked before Challenge 1 is cleared");
-                Assert(!ecMgr.TrySelectChallenge("challenge_trap_master", out _), "Selecting locked challenge must be rejected");
+                Assert(!ecMgr.IsChallengeUnlocked("challenge_lone_defender", out string lockReason) && !string.IsNullOrEmpty(lockReason), "Challenge 2 must be locked before Challenge 1 is cleared");
+                Assert(!ecMgr.TrySelectChallenge("challenge_lone_defender", out _), "Selecting locked challenge must be rejected");
                 Assert(ecMgr.TrySelectChallenge("challenge_monster_survival", out _), "Selecting unlocked challenge must succeed");
                 UnityEngine.Object.DestroyImmediate(go);
             });
@@ -268,7 +268,7 @@ namespace DreamDungeon.Tests
 
                 ecMgr.ActiveModifiers.ApplyModifiers(c6.modifiers);
                 Assert(ecMgr.ActiveModifiers.IsActive, "Modifiers should be active");
-                Assert(ecMgr.ActiveModifiers.MaxAllowedMonsters == 4 && ecMgr.ActiveModifiers.MaxAllowedTraps == 4, "Capacity modifiers should apply");
+                Assert(ecMgr.ActiveModifiers.MaxAllowedMonsters == 4, "Capacity modifiers should apply");
                 Assert(ecMgr.ActiveModifiers.EnemyCountMultiplier > 1.0f, "Swarm modifier should apply");
 
                 // Re-applying must not stack
@@ -297,7 +297,7 @@ namespace DreamDungeon.Tests
                 var win1 = ecMgr.RecordChallengeRunOutcome("ch_win_1", "challenge_monster_survival", true, 4, 4, 18, 2, 0, 400, 500, 95f);
                 Assert(win1.Completed && win1.IsFirstClear && win1.RewardGold > 0, "First clear must grant First Clear reward");
                 Assert(ecMgr.IsChallengeCompleted("challenge_monster_survival"), "Challenge 1 must be marked completed");
-                Assert(ecMgr.IsChallengeUnlocked("challenge_trap_master", out _), "Completing Challenge 1 must unlock Challenge 2");
+                Assert(ecMgr.IsChallengeUnlocked("challenge_lone_defender", out _), "Completing Challenge 1 must unlock Challenge 2");
 
                 // Test 29: Replay completion grants lower replay rewards
                 var win2 = ecMgr.RecordChallengeRunOutcome("ch_win_2", "challenge_monster_survival", true, 4, 4, 18, 2, 0, 420, 500, 88f);

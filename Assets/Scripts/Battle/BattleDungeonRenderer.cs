@@ -126,7 +126,6 @@ namespace DreamDungeon
                         DungeonRoomType.DungeonCore => new Color(0.75f, 0.40f, 0.95f, 0.30f),
                         DungeonRoomType.MonsterRoom => new Color(0.85f, 0.30f, 0.25f, 0.25f),
                         DungeonRoomType.TreasureRoom => new Color(1f, 0.85f, 0.25f, 0.25f),
-                        DungeonRoomType.TrapRoom => new Color(0.25f, 0.65f, 0.55f, 0.25f),
                         DungeonRoomType.MagicRoom => new Color(0.35f, 0.55f, 0.90f, 0.25f),
                         DungeonRoomType.BossRoom => new Color(0.70f, 0.15f, 0.18f, 0.30f),
                         _ => new Color(0.40f, 0.45f, 0.50f, 0.20f)

@@ -96,7 +96,6 @@ namespace DreamDungeon
 
         public void SelectMonsterRoom() => SelectRoom(roomManager.GetRoomData(DungeonRoomType.MonsterRoom));
         public void SelectTreasureRoom() => SelectRoom(roomManager.GetRoomData(DungeonRoomType.TreasureRoom));
-        public void SelectTrapRoom() => SelectRoom(roomManager.GetRoomData(DungeonRoomType.TrapRoom));
         public void SelectPath() => SetTool(DungeonBuildTool.Path);
         public void SelectMove() => SetTool(DungeonBuildTool.Move);
         public void SelectRemove() => SetTool(DungeonBuildTool.Remove);
@@ -126,7 +125,6 @@ namespace DreamDungeon
         {
             externalUnitPlacementActive = false;
             FindAnyObjectByType<MonsterPlacementManager>()?.CancelPlacement(false);
-            FindAnyObjectByType<TrapPlacementManager>()?.CancelPlacement(false);
             FindAnyObjectByType<BossPlacementManager>()?.CancelPlacement(false);
         }
 
@@ -235,10 +233,8 @@ namespace DreamDungeon
         private static bool HasPendingUnitPlacement()
         {
             MonsterPlacementManager monsters = FindAnyObjectByType<MonsterPlacementManager>();
-            TrapPlacementManager traps = FindAnyObjectByType<TrapPlacementManager>();
             BossPlacementManager bosses = FindAnyObjectByType<BossPlacementManager>();
             return (monsters != null && monsters.HasPendingPlacement) ||
-                   (traps != null && traps.HasPendingPlacement) ||
                    (bosses != null && bosses.HasPendingPlacement);
         }
 
@@ -250,12 +246,6 @@ namespace DreamDungeon
             if (monsters != null && monsters.HasPendingPlacement)
             {
                 valid = monsters.CanPreviewAt(cellPos);
-                return true;
-            }
-            TrapPlacementManager traps = FindAnyObjectByType<TrapPlacementManager>();
-            if (traps != null && traps.HasPendingPlacement)
-            {
-                valid = traps.CanPreviewAt(cellPos);
                 return true;
             }
             BossPlacementManager bosses = FindAnyObjectByType<BossPlacementManager>();

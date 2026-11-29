@@ -130,9 +130,6 @@ namespace DreamDungeon
                 MakeAchievement("ach_monster_commander", "Monster Commander", "Place 50 Monsters.",
                     AchievementCategory.Dungeon, QuestObjectiveType.PlaceMonster, 50, 750, 160, 260),
 
-                MakeAchievement("ach_trap_master", "Trap Master", "Place 30 Traps.",
-                    AchievementCategory.Dungeon, QuestObjectiveType.PlaceTrap, 30, 700, 150, 240),
-
                 MakeAchievement("ach_dungeon_expansion", "Dungeon Expansion", "Expand Grid 3 Times.",
                     AchievementCategory.Dungeon, QuestObjectiveType.ExpandDungeon, 3, 1000, 250, 350),
 

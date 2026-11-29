@@ -68,7 +68,7 @@ public static class Milestone1SceneBuilder
         Debug.Log("Dream Dungeon milestone 3 room system generated.");
     }
 
-    [MenuItem("Dream Dungeon/Build Milestone 4 Monster & Trap Systems")]
+    [MenuItem("Dream Dungeon/Build Milestone 4 Monster Systems")]
     public static void BuildMilestone4()
     {
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
@@ -80,11 +80,10 @@ public static class Milestone1SceneBuilder
         RoomData[] catalog = CreateDefaultRoomData();
         RoomDatabase rooms = CreateDefaultRoomDatabase(catalog);
         MonsterDatabase monsters = CreateDefaultMonsterDatabase(CreateDefaultMonsterData());
-        TrapDatabase traps = CreateDefaultTrapDatabase(CreateDefaultTrapData());
-        BuildEditor(catalog, rooms, monsters, traps);
+        BuildEditor(catalog, rooms, monsters);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("Dream Dungeon milestone 4 Monster & Trap systems generated.");
+        Debug.Log("Dream Dungeon milestone 4 Monster systems generated.");
     }
 
     [InitializeOnLoadMethod]
@@ -116,7 +115,6 @@ public static class Milestone1SceneBuilder
         RoomData[] rooms = CreateDefaultRoomData();
         RoomDatabase roomDb = CreateDefaultRoomDatabase(rooms);
         MonsterDatabase monsters = CreateDefaultMonsterDatabase(CreateDefaultMonsterData());
-        TrapDatabase traps = CreateDefaultTrapDatabase(CreateDefaultTrapData());
         BossDatabase bosses = CreateDefaultBossDatabase(CreateDefaultBossData());
         CreateDefaultLevelData();
         CreateDefaultUpgradeConfiguration();
@@ -124,10 +122,9 @@ public static class Milestone1SceneBuilder
         BattleConfiguration config = CreateDefaultBattleConfiguration();
 
         CopyAssetIfMissing("Assets/Data/MonsterDatabase.asset", "Assets/Resources/DreamDungeon/MonsterDatabase.asset");
-        CopyAssetIfMissing("Assets/Data/TrapDatabase.asset", "Assets/Resources/DreamDungeon/TrapDatabase.asset");
 
-        BuildEditor(rooms, roomDb, monsters, traps);
-        BuildBattle(adventurers, monsters, traps, config);
+        BuildEditor(rooms, roomDb, monsters);
+        BuildBattle(adventurers, monsters, config);
 
         var sceneList = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
         if (!sceneList.Exists(s => s.path == "Assets/Scenes/DungeonEditor.unity")) sceneList.Add(new EditorBuildSettingsScene("Assets/Scenes/DungeonEditor.unity", true));
@@ -151,15 +148,13 @@ public static class Milestone1SceneBuilder
         RoomData[] rooms = CreateDefaultRoomData();
         CreateDefaultRoomDatabase(rooms);
         MonsterDatabase monsters = CreateDefaultMonsterDatabase(CreateDefaultMonsterData());
-        TrapDatabase traps = CreateDefaultTrapDatabase(CreateDefaultTrapData());
         AdventurerDatabase adventurers = CreateDefaultAdventurers();
         BattleConfiguration config = CreateDefaultBattleConfiguration();
 
-        // Also ensure MonsterDatabase and TrapDatabase are accessible via Resources
+        // Also ensure MonsterDatabase is accessible via Resources
         CopyAssetIfMissing("Assets/Data/MonsterDatabase.asset", "Assets/Resources/DreamDungeon/MonsterDatabase.asset");
-        CopyAssetIfMissing("Assets/Data/TrapDatabase.asset", "Assets/Resources/DreamDungeon/TrapDatabase.asset");
 
-        BuildBattle(adventurers, monsters, traps, config);
+        BuildBattle(adventurers, monsters, config);
         var sceneList = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
         if (!sceneList.Exists(s => s.path == "Assets/Scenes/Battle.unity")) sceneList.Add(new EditorBuildSettingsScene("Assets/Scenes/Battle.unity", true));
         EditorBuildSettings.scenes = sceneList.ToArray();
@@ -218,22 +213,18 @@ public static class Milestone1SceneBuilder
         RoomData[] catalog = CreateDefaultRoomData();
         RoomDatabase rooms = CreateDefaultRoomDatabase(catalog);
         MonsterDatabase monsters = CreateDefaultMonsterDatabase(CreateDefaultMonsterData());
-        TrapDatabase traps = CreateDefaultTrapDatabase(CreateDefaultTrapData());
         CopyAssetIfMissing("Assets/Data/MonsterDatabase.asset", "Assets/Resources/DreamDungeon/MonsterDatabase.asset");
-        CopyAssetIfMissing("Assets/Data/TrapDatabase.asset", "Assets/Resources/DreamDungeon/TrapDatabase.asset");
-        BuildEditor(catalog, rooms, monsters, traps);
+        BuildEditor(catalog, rooms, monsters);
     }
 
     private static void BuildEditor(RoomData[] catalog, RoomDatabase database)
     {
         MonsterDatabase monsters = CreateDefaultMonsterDatabase(CreateDefaultMonsterData());
-        TrapDatabase traps = CreateDefaultTrapDatabase(CreateDefaultTrapData());
         CopyAssetIfMissing("Assets/Data/MonsterDatabase.asset", "Assets/Resources/DreamDungeon/MonsterDatabase.asset");
-        CopyAssetIfMissing("Assets/Data/TrapDatabase.asset", "Assets/Resources/DreamDungeon/TrapDatabase.asset");
-        BuildEditor(catalog, database, monsters, traps);
+        BuildEditor(catalog, database, monsters);
     }
 
-    private static void BuildEditor(RoomData[] catalog, RoomDatabase database, MonsterDatabase monsterDatabase, TrapDatabase trapDatabase)
+    private static void BuildEditor(RoomData[] catalog, RoomDatabase database, MonsterDatabase monsterDatabase)
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         Canvas canvas = CreateCanvas();
@@ -247,19 +238,17 @@ public static class Milestone1SceneBuilder
         TextLabel(safe, "GoldValue", "1000", 30, new Vector2(-120, 755), new Vector2(150, 55), Color.white);
         TextLabel(safe, "SoulValue", "SOUL  0", 20, new Vector2(105, 785), new Vector2(150, 65), new Color(.66f, .78f, .96f));
         TextLabel(safe, "CrystalValue", "CRYSTAL  0", 20, new Vector2(350, 785), new Vector2(190, 65), new Color(.65f, .9f, .91f));
-        if (monsterDatabase == null || trapDatabase == null)
+        if (monsterDatabase == null)
         {
             ButtonAt(safe, "OpenRoomShopButton", "ROOM SHOP", new Vector2(-250, 680), new Vector2(300, 68), new Color(.30f, .24f, .16f), 18);
             ButtonAt(safe, "OpenRoomInventoryButton", "INVENTORY", new Vector2(250, 680), new Vector2(300, 68), new Color(.16f, .25f, .29f), 18);
         }
         else
         {
-            ButtonAt(safe, "OpenRoomShopButton", "ROOM SHOP", new Vector2(-390, 680), new Vector2(205, 68), new Color(.30f, .24f, .16f), 15);
-            ButtonAt(safe, "OpenMonsterShopButton", "MONSTER SHOP", new Vector2(-130, 680), new Vector2(235, 68), new Color(.30f, .20f, .18f), 15);
-            ButtonAt(safe, "OpenTrapShopButton", "TRAP SHOP", new Vector2(130, 680), new Vector2(205, 68), new Color(.21f, .30f, .23f), 15);
-            ButtonAt(safe, "OpenRoomInventoryButton", "ROOMS", new Vector2(390, 680), new Vector2(155, 68), new Color(.16f, .25f, .29f), 15);
-            ButtonAt(safe, "OpenMonsterInventoryButton", "MONSTERS", new Vector2(-260, 590), new Vector2(235, 64), new Color(.24f, .19f, .28f), 15);
-            ButtonAt(safe, "OpenTrapInventoryButton", "TRAPS", new Vector2(260, 590), new Vector2(235, 64), new Color(.18f, .29f, .24f), 15);
+            ButtonAt(safe, "OpenRoomShopButton", "ROOM SHOP", new Vector2(-260, 680), new Vector2(235, 68), new Color(.30f, .24f, .16f), 15);
+            ButtonAt(safe, "OpenMonsterShopButton", "MONSTER SHOP", new Vector2(260, 680), new Vector2(235, 68), new Color(.30f, .20f, .18f), 15);
+            ButtonAt(safe, "OpenRoomInventoryButton", "ROOMS", new Vector2(-260, 590), new Vector2(235, 64), new Color(.16f, .25f, .29f), 15);
+            ButtonAt(safe, "OpenMonsterInventoryButton", "MONSTERS", new Vector2(260, 590), new Vector2(235, 64), new Color(.24f, .19f, .28f), 15);
         }
 
         ButtonAt(safe, "ProgressionButton", "PROGRESSION", new Vector2(-280, 505), new Vector2(250, 60), new Color(.20f, .30f, .45f), 15);
@@ -281,10 +270,9 @@ public static class Milestone1SceneBuilder
         ButtonAt(safe, "RemoveButton", "REMOVE", new Vector2(320, -600), new Vector2(165, 78), new Color(.37f, .18f, .21f), 20);
         ButtonAt(safe, "RotateButton", "ROTATE 90°", new Vector2(0, -690), new Vector2(260, 76), new Color(.27f, .23f, .38f), 20);
 
-        ButtonAt(safe, "RoomButton", "ROOM", new Vector2(-390, -780), new Vector2(190, 82), new Color(.42f, .22f, .15f), 22);
-        ButtonAt(safe, "MonsterButton", "MONSTER", new Vector2(-130, -780), new Vector2(220, 82), new Color(.20f, .20f, .30f), 20);
-        ButtonAt(safe, "TrapButton", "TRAP", new Vector2(130, -780), new Vector2(190, 82), new Color(.20f, .20f, .30f), 22);
-        ButtonAt(safe, "PathButton", "PATH", new Vector2(390, -780), new Vector2(190, 82), new Color(.30f, .28f, .25f), 22);
+        ButtonAt(safe, "RoomButton", "ROOM", new Vector2(-290, -780), new Vector2(240, 82), new Color(.42f, .22f, .15f), 22);
+        ButtonAt(safe, "MonsterButton", "MONSTER", new Vector2(0, -780), new Vector2(250, 82), new Color(.20f, .20f, .30f), 20);
+        ButtonAt(safe, "PathButton", "PATH", new Vector2(290, -780), new Vector2(240, 82), new Color(.30f, .28f, .25f), 22);
 
         ButtonAt(safe, "UndoButton", "UNDO", new Vector2(-330, -875), new Vector2(190, 72), new Color(.20f, .22f, .27f), 18);
         ButtonAt(safe, "RedoButton", "REDO", new Vector2(-110, -875), new Vector2(190, 72), new Color(.20f, .22f, .27f), 18);
@@ -326,33 +314,21 @@ public static class Milestone1SceneBuilder
         RoomPlacement placement = builder.AddComponent<RoomPlacement>();
         placement.Configure(grid, manager, preview);
         MonsterInventoryManager monsterInventory = null;
-        TrapInventoryManager trapInventory = null;
         MonsterPlacementManager monsterPlacement = null;
-        TrapPlacementManager trapPlacement = null;
         MonsterUpgradeManager monsterUpgrades = null;
-        TrapUpgradeManager trapUpgrades = null;
         MonsterShopManager monsterShop = null;
-        TrapShopManager trapShop = null;
-        if (monsterDatabase != null && trapDatabase != null)
+        if (monsterDatabase != null)
         {
             monsterInventory = builder.AddComponent<MonsterInventoryManager>();
             monsterInventory.Configure(monsterDatabase, manager);
-            trapInventory = builder.AddComponent<TrapInventoryManager>();
-            trapInventory.Configure(trapDatabase, manager);
-            manager.ConfigureUnitInventories(monsterInventory, trapInventory);
-            manager.ConfigureUnitDefinitions(monsterDatabase, trapDatabase);
+            manager.ConfigureUnitInventories(monsterInventory);
+            manager.ConfigureUnitDefinitions(monsterDatabase);
             monsterShop = builder.AddComponent<MonsterShopManager>();
             monsterShop.Configure(monsterDatabase, monsterInventory, currency, 1);
-            trapShop = builder.AddComponent<TrapShopManager>();
-            trapShop.Configure(trapDatabase, trapInventory, currency, 1);
             monsterPlacement = builder.AddComponent<MonsterPlacementManager>();
             monsterPlacement.Configure(grid, manager, monsterDatabase, monsterInventory, placement);
-            trapPlacement = builder.AddComponent<TrapPlacementManager>();
-            trapPlacement.Configure(grid, manager, trapDatabase, trapInventory, placement);
             monsterUpgrades = builder.AddComponent<MonsterUpgradeManager>();
             monsterUpgrades.Configure(monsterDatabase, currency, manager);
-            trapUpgrades = builder.AddComponent<TrapUpgradeManager>();
-            trapUpgrades.Configure(trapDatabase, currency, manager);
         }
         BossDatabase bossDatabase = Resources.Load<BossDatabase>("DreamDungeon/BossDatabase") ?? CreateDefaultBossDatabase(CreateDefaultBossData());
         BossPlacementManager bossPlacement = builder.AddComponent<BossPlacementManager>();
@@ -392,9 +368,7 @@ public static class Milestone1SceneBuilder
         detailsUI.Configure(safe, database, manager, placement, upgrades);
         MonsterShopUI monsterShopUI = null;
         MonsterInventoryUI monsterInventoryUI = null;
-        TrapShopUI trapShopUI = null;
-        TrapInventoryUI trapInventoryUI = null;
-        if (monsterDatabase != null && trapDatabase != null)
+        if (monsterDatabase != null)
         {
             monsterShopUI = editorController.AddComponent<MonsterShopUI>();
             monsterShopUI.Configure(safe, monsterShop, monsterDatabase, currency);
@@ -402,12 +376,6 @@ public static class Milestone1SceneBuilder
             monsterDetails.Configure(safe, monsterDatabase, manager, monsterUpgrades, monsterPlacement);
             monsterInventoryUI = editorController.AddComponent<MonsterInventoryUI>();
             monsterInventoryUI.Configure(safe, monsterInventory, monsterDatabase, monsterPlacement, manager, monsterDetails);
-            trapShopUI = editorController.AddComponent<TrapShopUI>();
-            trapShopUI.Configure(safe, trapShop, trapDatabase, currency);
-            TrapDetailsUI trapDetails = editorController.AddComponent<TrapDetailsUI>();
-            trapDetails.Configure(safe, trapDatabase, manager, trapUpgrades, trapPlacement);
-            trapInventoryUI = editorController.AddComponent<TrapInventoryUI>();
-            trapInventoryUI.Configure(safe, trapInventory, trapDatabase, trapPlacement, manager, trapDetails);
         }
 
         DungeonProgressionUI progUI = editorController.AddComponent<DungeonProgressionUI>();
@@ -431,7 +399,7 @@ public static class Milestone1SceneBuilder
 
         DungeonEditorUI editorUI = editorController.AddComponent<DungeonEditorUI>();
         editorUI.Configure(shopUI, inventoryUI, detailsUI);
-        editorUI.ConfigureMilestone4(monsterShopUI, monsterInventoryUI, trapShopUI, trapInventoryUI, monsterPlacement, trapPlacement);
+        editorUI.ConfigureMilestone4(monsterShopUI, monsterInventoryUI, monsterPlacement);
         editorUI.ConfigureMilestone6(progUI, bossUI, upgradeUI, bossPlacement);
         editorUI.ConfigureMilestone7(questUI, achievementUI, notifUI);
         editorUI.ConfigureMilestone8(worldMapUI, campaignUI, stageDetailsUI);
@@ -453,7 +421,7 @@ public static class Milestone1SceneBuilder
         Save(scene, "Battle");
     }
 
-    private static void BuildBattle(AdventurerDatabase adventurers, MonsterDatabase monsters, TrapDatabase traps, BattleConfiguration config)
+    private static void BuildBattle(AdventurerDatabase adventurers, MonsterDatabase monsters, BattleConfiguration config)
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         GameObject cameraObject = new GameObject("BattleCamera", typeof(Camera), typeof(AudioListener));
@@ -471,7 +439,7 @@ public static class Milestone1SceneBuilder
         GameObject managerObj = new GameObject("BattleManager");
         BattleDungeonRenderer renderer = managerObj.AddComponent<BattleDungeonRenderer>();
         BattleManager manager = managerObj.AddComponent<BattleManager>();
-        manager.Configure(adventurers, monsters, traps, config);
+        manager.Configure(adventurers, monsters, config);
         EditorUtility.SetDirty(renderer);
         EditorUtility.SetDirty(manager);
 
@@ -601,7 +569,6 @@ public static class Milestone1SceneBuilder
             ("dungeon-core", "dungeon_core", "Dungeon Core", "The protected heart of the dungeon.", 1, 1, 0, 1, 1, 0, 0, 1, DungeonRoomType.DungeonCore),
             ("monster-room", "monster_room", "Monster Room", "A room for defending monsters.", 1, 1, 200, 1, 5, 100, 0, 10, DungeonRoomType.MonsterRoom),
             ("treasure-room", "treasure_room", "Treasure Room", "A room for storing treasure.", 1, 1, 150, 1, 5, 75, 0, 100, DungeonRoomType.TreasureRoom),
-            ("trap-room", "trap_room", "Trap Room", "A room prepared for traps.", 1, 1, 250, 1, 5, 125, 0, 5, DungeonRoomType.TrapRoom),
             ("magic-room", "magic_room", "Magic Room", "A chamber for magical research.", 2, 2, 400, 1, 5, 200, 0, 20, DungeonRoomType.MagicRoom),
             ("boss-room", "boss_room", "Boss Room", "A chamber for the dungeon boss.", 2, 2, 1000, 5, 5, 500, 0, 1, DungeonRoomType.BossRoom),
             ("path", "path", "Path", "Walkable dungeon path tile.", 1, 1, 0, 1, 1, 0, 0, 0, DungeonRoomType.Path)
@@ -719,40 +686,6 @@ public static class Milestone1SceneBuilder
         MonsterDatabase db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(path);
         if (db == null) { db = ScriptableObject.CreateInstance<MonsterDatabase>(); AssetDatabase.CreateAsset(db, path); }
         db.SetEntries(new System.Collections.Generic.List<MonsterData>(entries)); EditorUtility.SetDirty(db); return db;
-    }
-
-    private static TrapData[] CreateDefaultTrapData()
-    {
-        EnsureDataFolder("Traps");
-        var definitions = new (string id, string title, TrapType type, int damage, float dps, float duration, float cooldown, float radius, float slow, int gold, int unlock)[]
-        {
-            ("spike_trap", "Spike Trap", TrapType.Spike, 20, 0, 0, 0, 1f, 0, 100, 1),
-            ("fire_trap", "Fire Trap", TrapType.Fire, 0, 10, 3, 5, 1.2f, 0, 250, 2),
-            ("poison_trap", "Poison Trap", TrapType.Poison, 0, 5, 5, 8, 1.4f, 0, 300, 3),
-            ("slow_trap", "Slow Trap", TrapType.Slow, 0, 0, 3, 6, 1.5f, .4f, 200, 2),
-            ("magic_trap", "Magic Trap", TrapType.Magic, 40, 0, 0, 4, 1.5f, 0, 400, 4)
-        };
-        var result = new TrapData[definitions.Length];
-        for (int i = 0; i < definitions.Length; i++)
-        {
-            var d = definitions[i]; string path = $"Assets/Data/Traps/{d.id}.asset";
-            TrapData data = AssetDatabase.LoadAssetAtPath<TrapData>(path);
-            if (data == null) { data = ScriptableObject.CreateInstance<TrapData>(); AssetDatabase.CreateAsset(data, path); }
-            data.trapId = d.id; data.trapName = d.title; data.description = $"{d.type} trap for defending your dungeon.";
-            data.trapType = d.type; data.damage = d.damage; data.damagePerSecond = d.dps; data.duration = d.duration;
-            data.cooldown = d.cooldown; data.triggerRadius = d.radius; data.slowPercentage = d.slow;
-            data.goldCost = d.gold; data.unlockDungeonLevel = d.unlock; data.maxLevel = 5; data.baseUpgradeGoldCost = 100; data.baseUpgradeSoulCost = 0;
-            EditorUtility.SetDirty(data); result[i] = data;
-        }
-        return result;
-    }
-
-    private static TrapDatabase CreateDefaultTrapDatabase(TrapData[] entries)
-    {
-        const string path = "Assets/Data/TrapDatabase.asset";
-        TrapDatabase db = AssetDatabase.LoadAssetAtPath<TrapDatabase>(path);
-        if (db == null) { db = ScriptableObject.CreateInstance<TrapDatabase>(); AssetDatabase.CreateAsset(db, path); }
-        db.SetEntries(new System.Collections.Generic.List<TrapData>(entries)); EditorUtility.SetDirty(db); return db;
     }
 
     private static void EnsureDataFolder(string name)
@@ -891,7 +824,6 @@ public static class Milestone1SceneBuilder
             data.dungeonGridWidth = gridTable[i - 1];
             data.dungeonGridHeight = gridTable[i - 1];
             data.maxMonsterCapacity = 10 + (i - 1);
-            data.maxTrapCapacity = 10 + (i - 1);
             EditorUtility.SetDirty(data);
         }
     }

@@ -83,7 +83,7 @@ namespace DreamDungeon
             IReadOnlyList<RoomData> rooms = database.AllRooms;
             foreach (RoomData data in rooms)
             {
-                if (data == null || data.roomType == DungeonRoomType.TrapRoom) continue;
+                if (data == null) continue;
                 CreateRoomCard(data);
             }
             Canvas.ForceUpdateCanvases();
@@ -150,7 +150,6 @@ namespace DreamDungeon
         {
             DungeonRoomType.MonsterRoom => new Color(.72f, .25f, .21f),
             DungeonRoomType.TreasureRoom => new Color(.88f, .71f, .19f),
-            DungeonRoomType.TrapRoom => new Color(.35f, .45f, .33f),
             DungeonRoomType.MagicRoom => new Color(.38f, .28f, .75f),
             DungeonRoomType.BossRoom => new Color(.55f, .16f, .4f),
             DungeonRoomType.Entrance => new Color(.91f, .66f, .26f),

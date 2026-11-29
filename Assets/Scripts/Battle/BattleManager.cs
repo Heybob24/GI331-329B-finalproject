@@ -9,7 +9,6 @@ namespace DreamDungeon
     {
         [SerializeField] private AdventurerDatabase adventurerDatabase;
         [SerializeField] private MonsterDatabase monsterDatabase;
-        [SerializeField] private TrapDatabase trapDatabase;
         [SerializeField] private BattleConfiguration configuration;
         [SerializeField, Min(0.1f)] private float cellSize = 0.62f;
         [SerializeField] private Vector2 worldCenter = new Vector2(0f, 0.45f);
@@ -22,7 +21,6 @@ namespace DreamDungeon
         private int bossesDefeatedCount = 0;
 
         private WaveManager waveManager;
-        private TrapBattleController trapController;
         private BattleSpeedController speedController;
         private DungeonCoreActor coreActor;
         private BattleHUD hud;
@@ -62,11 +60,10 @@ namespace DreamDungeon
 
         public event Action Changed;
 
-        public void Configure(AdventurerDatabase adventurers, MonsterDatabase monstersDb, TrapDatabase trapsDb, BattleConfiguration config, BossDatabase bossesDb = null)
+        public void Configure(AdventurerDatabase adventurers, MonsterDatabase monstersDb, BattleConfiguration config, BossDatabase bossesDb = null)
         {
             adventurerDatabase = adventurers;
             monsterDatabase = monstersDb;
-            trapDatabase = trapsDb;
             configuration = config;
             bossDatabase = bossesDb;
         }
@@ -94,7 +91,6 @@ namespace DreamDungeon
             speedController.SpeedChanged += _ => Notify();
             speedController.PauseChanged += p => { statusMessage = p ? "Paused" : "Raid in progress."; Notify(); };
 
-            trapController = gameObject.GetComponent<TrapBattleController>() ?? gameObject.AddComponent<TrapBattleController>();
             waveManager = gameObject.GetComponent<WaveManager>() ?? gameObject.AddComponent<WaveManager>();
         }
 
@@ -112,14 +108,12 @@ namespace DreamDungeon
             if (adventurerDatabase == null) adventurerDatabase = Resources.Load<AdventurerDatabase>("DreamDungeon/AdventurerDatabase");
             if (configuration == null) configuration = Resources.Load<BattleConfiguration>("DreamDungeon/BattleConfiguration");
             if (monsterDatabase == null) monsterDatabase = Resources.Load<MonsterDatabase>("DreamDungeon/MonsterDatabase") ?? Resources.Load<MonsterDatabase>("MonsterDatabase");
-            if (trapDatabase == null) trapDatabase = Resources.Load<TrapDatabase>("DreamDungeon/TrapDatabase") ?? Resources.Load<TrapDatabase>("TrapDatabase");
             if (bossDatabase == null) bossDatabase = Resources.Load<BossDatabase>("DreamDungeon/BossDatabase");
 
             string error;
             if (configuration == null) { Fail("Battle Configuration is missing."); return; }
             if (!configuration.Validate(adventurerDatabase, out error)) { Fail(error); return; }
             if (monsterDatabase == null || !monsterDatabase.ValidateDatabase(out error)) { Fail(monsterDatabase == null ? "Monster Database is missing." : error); return; }
-            if (trapDatabase == null || !trapDatabase.ValidateDatabase(out error)) { Fail(trapDatabase == null ? "Trap Database is missing." : error); return; }
 
             ApplyCampaignRuntimeOverridesIfNeeded();
             ApplyEndlessOrChallengeRuntimeOverridesIfNeeded();
@@ -153,11 +147,9 @@ namespace DreamDungeon
                 ? DungeonProgressionManager.Instance.CurrentLevel
                 : 1;
             int raidMonsterCount = monsters.Count + bosses.Count;
-            int raidTrapCount = layout != null && layout.traps != null ? layout.traps.Count : 0;
             AnalyticsManager.Instance?.TrackRaidStarted(
                 raidDungeonLevel,
                 raidMonsterCount,
-                raidTrapCount,
                 AnalyticsEventSource.Gameplay,
                 BattleSession.CurrentBattleResultId);
 
@@ -186,22 +178,6 @@ namespace DreamDungeon
                         room == null || room.roomType != DungeonRoomType.MonsterRoom || !ValidLocal(item.localPosition))
                     {
                         error = "Dungeon contains an invalid or duplicate Monster instance.";
-                        return false;
-                    }
-                }
-            }
-
-            if (layout.traps != null)
-            {
-                foreach (TrapInstanceData item in layout.traps)
-                {
-                    TrapData d = item != null ? trapDatabase.FindById(item.trapId) : null;
-                    DungeonRoomInstanceData room = item != null ? layout.rooms.Find(r => r.instanceId == item.roomInstanceId) : null;
-                    if (item == null || string.IsNullOrWhiteSpace(item.instanceId) || !ids.Add(item.instanceId) ||
-                        d == null || item.level < 1 || item.level > d.maxLevel ||
-                        room == null || room.roomType != DungeonRoomType.TrapRoom || !ValidLocal(item.localPosition))
-                    {
-                        error = "Dungeon contains an invalid or duplicate Trap instance.";
                         return false;
                     }
                 }
@@ -310,10 +286,7 @@ namespace DreamDungeon
                 }
             }
 
-            // 5. Traps disabled (clear any legacy trap entries safely)
-            trapController.ClearTraps();
-
-            // 6. Configure WaveManager
+            // 5. Configure WaveManager
             DungeonRoomInstanceData entrance = layout.rooms.Find(r => r.roomType == DungeonRoomType.Entrance);
             Vector3 entranceWorld = CellWorld(entrance.position);
             waveManager.Configure(configuration, adventurerDatabase, route, CellWorld, entranceWorld, cellSize, whiteSprite);
@@ -541,9 +514,6 @@ namespace DreamDungeon
                     boss.Tick(dt, waveManager.AllAdventurers);
                 }
             }
-
-            // Tick traps
-            trapController.TickTraps(dt, waveManager.AllAdventurers);
 
             if (Time.frameCount % 6 == 0)
             {
@@ -836,11 +806,6 @@ namespace DreamDungeon
             {
                 waveManager.StopAllCoroutines();
                 waveManager.CleanUp();
-            }
-            if (trapController != null)
-            {
-                trapController.StopAllCoroutines();
-                trapController.ClearTraps();
             }
             for (int i = 0; i < monsters.Count; i++)
             {

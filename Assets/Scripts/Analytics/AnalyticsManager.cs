@@ -299,27 +299,25 @@ namespace DreamDungeon
 
         /// <summary>
         /// EVENT 2: raid_started
-        /// Parameters: dungeon_level (int), monster_count (int), trap_count (int)
+        /// Parameters: dungeon_level (int), monster_count (int)
         /// </summary>
         public bool TrackRaidStarted(
             int dungeonLevel,
             int monsterCount,
-            int trapCount,
             AnalyticsEventSource source = AnalyticsEventSource.Gameplay,
             string deduplicationKey = null)
         {
-            if (dungeonLevel < 1 || monsterCount < 0 || trapCount < 0)
+            if (dungeonLevel < 1 || monsterCount < 0)
             {
                 RecordValidationFailure(DreamDungeonAnalyticsSchema.EventRaidStarted, source,
-                    $"Invalid parameters: dungeon_level={dungeonLevel}, monster_count={monsterCount}, trap_count={trapCount}");
+                    $"Invalid parameters: dungeon_level={dungeonLevel}, monster_count={monsterCount}");
                 return false;
             }
 
-            var parameters = new Dictionary<string, object>(3)
+            var parameters = new Dictionary<string, object>(2)
             {
                 { DreamDungeonAnalyticsSchema.ParamDungeonLevel, dungeonLevel },
-                { DreamDungeonAnalyticsSchema.ParamMonsterCount, monsterCount },
-                { DreamDungeonAnalyticsSchema.ParamTrapCount, trapCount }
+                { DreamDungeonAnalyticsSchema.ParamMonsterCount, monsterCount }
             };
 
             return RecordCustomEventInternal(

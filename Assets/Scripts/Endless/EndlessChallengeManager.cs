@@ -294,7 +294,7 @@ namespace DreamDungeon
             // If a challenge is selected, validate challenge modifier placement limits or auto-trim in runtime layout copy
             if (optionalChallenge != null && optionalChallenge.modifiers != null)
             {
-                // All valid dungeons with Entrance -> Core path can start; BattleManager enforces runtime monster/trap caps non-destructively.
+                // All valid dungeons with Entrance -> Core path can start; BattleManager enforces runtime monster caps non-destructively.
             }
 
             error = string.Empty;

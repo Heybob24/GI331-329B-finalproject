@@ -25,7 +25,6 @@ namespace DreamDungeon
         [Header("Unlocked Features & Content")]
         public List<string> unlockedRoomIds = new List<string>();
         public List<string> unlockedMonsterIds = new List<string>();
-        public List<string> unlockedTrapIds = new List<string>();
         public List<string> unlockedBossIds = new List<string>();
 
         public DungeonProgressionData()
@@ -36,7 +35,6 @@ namespace DreamDungeon
             claimedLevelRewards = new List<int>();
             unlockedRoomIds = new List<string>();
             unlockedMonsterIds = new List<string>();
-            unlockedTrapIds = new List<string>();
             unlockedBossIds = new List<string>();
         }
     }

@@ -381,18 +381,15 @@ namespace DreamDungeon.Tests
                 curr.Configure(5000, 1000, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
                 var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 rm.Configure(grid, null, 9, 9, 5000);
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
                 var monsterInv = go.AddComponent<MonsterInventoryManager>();
                 monsterInv.Configure(monsterDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
                 rm.ConfigureRoomSystems(roomDb, curr, roomInv);
-                rm.ConfigureUnitInventories(monsterInv, trapInv);
-                rm.ConfigureUnitDefinitions(monsterDb, trapDb);
+                rm.ConfigureUnitInventories(monsterInv);
+                rm.ConfigureUnitDefinitions(monsterDb);
                 rm.Initialize();
 
                 var prog = go.AddComponent<DungeonProgressionManager>();

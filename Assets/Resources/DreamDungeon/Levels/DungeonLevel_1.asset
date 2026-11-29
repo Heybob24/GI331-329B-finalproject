@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!114 &11400000
 MonoBehaviour:
@@ -17,10 +17,8 @@ MonoBehaviour:
   dungeonGridWidth: 9
   dungeonGridHeight: 9
   maxMonsterCapacity: 10
-  maxTrapCapacity: 10
   unlockedRoomIds: []
   unlockedMonsterIds: []
-  unlockedTrapIds: []
   unlockedBossIds: []
   rewardGold: 0
   rewardSoul: 0

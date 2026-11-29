@@ -466,7 +466,6 @@ namespace DreamDungeon
                 model.progressionData.exp = progData.currentExp;
                 model.progressionData.dungeonProgressionJson = JsonUtility.ToJson(progData, false);
                 model.progressionData.unlockedMonsters = new List<string>(progData.unlockedMonsterIds);
-                model.progressionData.unlockedTraps = new List<string>(progData.unlockedTrapIds);
                 model.dungeonData.unlockedRooms = new List<string>(progData.unlockedRoomIds);
 
                 model.statisticsData.totalRaids = progData.totalRaids;
@@ -509,16 +508,10 @@ namespace DreamDungeon
             {
                 model.dungeonData.dungeonLayoutJson = RoomManager.Instance.LayoutToJson();
                 model.dungeonData.placedMonsters.Clear();
-                model.dungeonData.placedTraps.Clear();
                 if (RoomManager.Instance.Layout?.monsters != null)
                 {
                     foreach (var m in RoomManager.Instance.Layout.monsters)
                         if (m != null) model.dungeonData.placedMonsters.Add(m.monsterId);
-                }
-                if (RoomManager.Instance.Layout?.traps != null)
-                {
-                    foreach (var t in RoomManager.Instance.Layout.traps)
-                        if (t != null) model.dungeonData.placedTraps.Add(t.trapId);
                 }
             }
 
@@ -526,8 +519,6 @@ namespace DreamDungeon
             if (roomInv != null) model.dungeonData.roomInventoryJson = roomInv.ToJson();
             var monInv = FindAnyObjectByType<MonsterInventoryManager>();
             if (monInv != null) model.dungeonData.monsterInventoryJson = monInv.ToJson();
-            var trapInv = FindAnyObjectByType<TrapInventoryManager>();
-            if (trapInv != null) model.dungeonData.trapInventoryJson = trapInv.ToJson();
 
             if (CampaignManager.Instance != null)
             {
@@ -636,8 +627,6 @@ namespace DreamDungeon
                 FindAnyObjectByType<RoomInventoryManager>()?.LoadFromJson(model.dungeonData.roomInventoryJson, out _);
             if (!string.IsNullOrEmpty(model.dungeonData?.monsterInventoryJson))
                 FindAnyObjectByType<MonsterInventoryManager>()?.LoadFromJson(model.dungeonData.monsterInventoryJson, out _);
-            if (!string.IsNullOrEmpty(model.dungeonData?.trapInventoryJson))
-                FindAnyObjectByType<TrapInventoryManager>()?.LoadFromJson(model.dungeonData.trapInventoryJson, out _);
 
             if (CampaignManager.Instance != null && !string.IsNullOrEmpty(model.progressionData?.campaignSaveJson))
             {

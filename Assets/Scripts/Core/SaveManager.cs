@@ -31,7 +31,6 @@ namespace DreamDungeon
         [Header("Inventories")]
         public string roomInventoryJson = string.Empty;
         public string monsterInventoryJson = string.Empty;
-        public string trapInventoryJson = string.Empty;
 
         [Header("Milestone 7: Quests & Achievements")]
         public QuestSaveState questSaveState;
@@ -59,7 +58,6 @@ namespace DreamDungeon
             dungeonLayoutJson = string.Empty;
             roomInventoryJson = string.Empty;
             monsterInventoryJson = string.Empty;
-            trapInventoryJson = string.Empty;
             questSaveState = new QuestSaveState();
             achievementSaveState = new AchievementSaveState();
             campaignSaveState = new CampaignSaveState();
@@ -401,8 +399,6 @@ namespace DreamDungeon
                 if (roomInv != null) saveData.roomInventoryJson = roomInv.ToJson();
                 var monsterInv = FindAnyObjectByType<MonsterInventoryManager>();
                 if (monsterInv != null) saveData.monsterInventoryJson = monsterInv.ToJson();
-                var trapInv = FindAnyObjectByType<TrapInventoryManager>();
-                if (trapInv != null) saveData.trapInventoryJson = trapInv.ToJson();
 
                 if (QuestManager.Instance != null)
                 {
@@ -511,10 +507,6 @@ namespace DreamDungeon
                 if (!string.IsNullOrEmpty(saveData.monsterInventoryJson))
                 {
                     FindAnyObjectByType<MonsterInventoryManager>()?.LoadFromJson(saveData.monsterInventoryJson, out _);
-                }
-                if (!string.IsNullOrEmpty(saveData.trapInventoryJson))
-                {
-                    FindAnyObjectByType<TrapInventoryManager>()?.LoadFromJson(saveData.trapInventoryJson, out _);
                 }
 
                 if (QuestManager.Instance != null && saveData.questSaveState != null &&

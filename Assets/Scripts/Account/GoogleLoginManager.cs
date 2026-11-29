@@ -19,8 +19,7 @@ namespace DreamDungeon
 
         [Header("Android Google Sign-In Configuration (Fill in Unity Inspector / Dashboard)")]
         [Tooltip("Web Client ID from Google Cloud Console (OAuth 2.0) — do NOT hardcode secrets in source control.")]
-        [SerializeField] private string googleWebClientId = "";
-
+        [SerializeField] private string googleWebClientId = "401921726373-m80d0cng97nhqronnommou1udsvin58h.apps.googleusercontent.com";
         public string GoogleWebClientId => googleWebClientId;
         public bool IsConfigured => !string.IsNullOrWhiteSpace(googleWebClientId);
 
@@ -63,11 +62,13 @@ namespace DreamDungeon
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (string.IsNullOrWhiteSpace(googleWebClientId))
             {
+                const string unconfiguredMsg = "Google Sign-In is not configured yet (Google Web Client ID is empty). Please continue with Guest Login.";
+                Debug.LogWarning($"[GoogleLoginManager] {unconfiguredMsg} Configure 'googleWebClientId' in GoogleLoginManager Inspector before release.");
                 return new GoogleCredentialResult
                 {
                     Success = false,
                     ErrorCode = AuthErrorCode.AuthenticationFailed,
-                    Message = "Google Web Client ID is not configured in GoogleLoginManager Inspector."
+                    Message = unconfiguredMsg
                 };
             }
 
@@ -75,11 +76,13 @@ namespace DreamDungeon
 #else
             // Unity Editor / Desktop: never fabricate a mock Google ID token
             await Task.Yield();
+            const string editorMsg = "Google Sign-In requires an Android device with Google Play Services and a configured Google Web Client ID. Please use Guest Login in Unity Editor.";
+            Debug.LogWarning($"[GoogleLoginManager] {editorMsg}");
             return new GoogleCredentialResult
             {
                 Success = false,
                 ErrorCode = AuthErrorCode.AuthenticationFailed,
-                Message = "Google Sign-In requires an Android device with Google Play Services and a configured Google Web Client ID. Use Guest Login in Unity Editor."
+                Message = editorMsg
             };
 #endif
         }

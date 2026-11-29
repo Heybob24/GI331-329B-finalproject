@@ -210,6 +210,10 @@ namespace DreamDungeon
 
         public void PlayUISFX(AudioId id, float volumeScale = 1f)
         {
+            if (id == AudioId.UI_Button_Click || id == AudioId.UI_Confirm)
+            {
+                HapticManager.TriggerLight();
+            }
             if (id == AudioId.None || library == null) return;
             if (IsRateLimited(id)) return;
             AudioClip clip = library.GetClip(id);
@@ -402,7 +406,6 @@ namespace DreamDungeon
                 AudioId.Combat_Magic_Cast => 0.10f,
                 AudioId.Combat_Explosion => 0.08f,
                 AudioId.Monster_Death => 0.08f,
-                AudioId.Trap_Trigger => 0.08f,
                 AudioId.Core_Damage => 0.12f,
                 AudioId.Currency_Gold_Collect => 0.06f,
                 AudioId.Currency_Crystal_Collect => 0.06f,
@@ -440,7 +443,6 @@ namespace DreamDungeon
                 AudioId.Combat_Magic_Cast => 0.78f,
                 AudioId.Combat_Explosion => 0.85f,
                 AudioId.Monster_Death => 0.78f,
-                AudioId.Trap_Trigger => 0.82f,
                 AudioId.UI_Button_Click => 0.80f,
                 _ => 0.95f
             };

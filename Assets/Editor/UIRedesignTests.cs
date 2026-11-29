@@ -46,16 +46,16 @@ namespace DreamDungeon.Editor
                 Check("All 10 Action Buttons",
                     db.buttonBack != null && db.buttonPlay != null && db.buttonStartDungeon != null &&
                     db.buttonMove != null && db.buttonRemove != null && db.buttonRotate != null &&
-                    db.buttonPath != null && db.buttonTrap != null && db.buttonUndo != null && db.buttonRedo != null,
-                    "10/10 buttons assigned");
+                    db.buttonPath != null && db.buttonUndo != null && db.buttonRedo != null,
+                    "9/9 buttons assigned");
                 Check("Currency Counters", db.currencyGoldCounter != null && db.currencyCrystalCounter != null, "Gold + Crystal");
                 Check("Panels", db.panelEmptyFrame != null && db.panelDungeonInfo != null && db.panelBuildTools != null, "3/3 panels");
                 Check("Sliced Room Tile Icons",
                     db.iconRoomStone != null && db.iconRoomWood != null && db.iconRoomBrick != null && db.iconRoomObsidian != null,
                     "4/4 sliced icons");
-                Check("Sliced Monster/Trap Icons",
-                    db.iconSpikeTrap != null && db.iconGoblin != null && db.iconSlime != null && db.iconSpider != null,
-                    "4/4 sliced icons");
+                Check("Sliced Monster Icons",
+                    db.iconGoblin != null && db.iconSlime != null && db.iconSpider != null,
+                    "3/3 sliced icons");
                 Check("Sliced Gem Icons",
                     db.iconGemPurple != null && db.iconGemBlue != null && db.iconGemGreen != null && db.iconGemGold != null && db.iconGemAmber != null,
                     "5/5 sliced icons");

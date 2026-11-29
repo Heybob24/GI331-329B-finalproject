@@ -22,9 +22,7 @@ namespace DreamDungeon
         ExpandDungeon,
         UpgradeFacility,
         UnlockMonster,
-        UnlockTrap,
         PlaceMonster,
-        PlaceTrap,
         EarnGold,
         EarnSoul,
         PlaceRoom,
@@ -51,7 +49,6 @@ namespace DreamDungeon
     {
         Room,
         Monster,
-        Trap,
         UnlockContent
     }
 

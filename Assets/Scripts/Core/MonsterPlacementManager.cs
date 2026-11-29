@@ -29,11 +29,10 @@ namespace DreamDungeon
         {
             if (inventory == null) { Report("Monster Inventory Manager is not configured."); return false; }
             if (!inventory.CanPlace(id, out string error)) { Report(error); return false; }
-            FindAnyObjectByType<TrapPlacementManager>()?.CancelPlacement(false);
             FindAnyObjectByType<BossPlacementManager>()?.CancelPlacement(false);
             selectedMonsterId = id; movingInstanceId = null; roomPlacement?.SetExternalUnitPlacementActive(true); Report($"Selected {database.FindById(id).monsterName}. Tap a Monster Room to place it."); return true;
         }
-        public void BeginMove(string id) { if (roomManager?.FindMonster(id) == null) { Report("Placed monster was not found."); return; } FindAnyObjectByType<TrapPlacementManager>()?.CancelPlacement(false); FindAnyObjectByType<BossPlacementManager>()?.CancelPlacement(false); selectedMonsterId = null; movingInstanceId = id; roomPlacement?.SetExternalUnitPlacementActive(true); Report("Tap a Monster Room to move this monster."); }
+        public void BeginMove(string id) { if (roomManager?.FindMonster(id) == null) { Report("Placed monster was not found."); return; } FindAnyObjectByType<BossPlacementManager>()?.CancelPlacement(false); selectedMonsterId = null; movingInstanceId = id; roomPlacement?.SetExternalUnitPlacementActive(true); Report("Tap a Monster Room to move this monster."); }
         public void CancelPlacement(bool notify = true)
         {
             bool hadPending = HasPendingPlacement;

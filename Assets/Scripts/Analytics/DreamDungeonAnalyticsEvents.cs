@@ -60,7 +60,6 @@ namespace DreamDungeon
 
         // raid_started parameters
         public const string ParamMonsterCount = "monster_count";
-        public const string ParamTrapCount = "trap_count";
 
         // raid_completed & raid_failed parameters
         public const string ParamWave = "wave";

@@ -88,7 +88,6 @@ namespace DreamDungeon
             {
                 int roomCount = roomManager?.Layout?.rooms != null ? roomManager.Layout.rooms.Count : 0;
                 int monsterCount = roomManager?.Layout?.monsters != null ? roomManager.Layout.monsters.Count : 0;
-                int trapCount = roomManager?.Layout?.traps != null ? roomManager.Layout.traps.Count : 0;
                 int bossCount = roomManager?.Layout?.bosses != null ? roomManager.Layout.bosses.Count : 0;
                 int coreHp = DungeonCoreUpgradeManager.Instance != null ? DungeonCoreUpgradeManager.Instance.MaxHP : 500;
                 int coreDef = DungeonCoreUpgradeManager.Instance != null ? DungeonCoreUpgradeManager.Instance.Defense : 1;
@@ -96,7 +95,7 @@ namespace DreamDungeon
                 var cfg = manager.EndlessConfig;
                 preparationPreviewText.text =
                     "<b>CURRENT DUNGEON PREPARATION</b>\n" +
-                    $"• Rooms Placed: {roomCount}   •   Monsters Deployed: {monsterCount}   •   Traps Installed: {trapCount}   •   Bosses: {bossCount}\n" +
+                    $"• Rooms Placed: {roomCount}   •   Monsters Deployed: {monsterCount}   •   Bosses: {bossCount}\n" +
                     $"• Dungeon Core Integrity: {coreHp} Max HP   (Defense: {coreDef})\n\n" +
                     "<b>ENDLESS SCALING & SCHEDULE</b>\n" +
                     $"• Starting Wave: Wave {cfg.startingWave}   ({cfg.baseEnemiesPerWave} base enemies, scales dynamically)\n" +

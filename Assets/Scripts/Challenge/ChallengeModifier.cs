@@ -10,7 +10,6 @@ namespace DreamDungeon
         IncreasedEnemyHP,
         IncreasedEnemyDamage,
         ReducedMonsterCapacity,
-        LimitedTrapPlacement,
         ReducedStartingGold,
         IncreasedBossDamage,
         NoHealing,
@@ -36,7 +35,6 @@ namespace DreamDungeon
                 ChallengeModifierType.IncreasedEnemyHP => $"Enemy HP x{multiplierValue:0.00}",
                 ChallengeModifierType.IncreasedEnemyDamage => $"Enemy Damage x{multiplierValue:0.00}",
                 ChallengeModifierType.ReducedMonsterCapacity => $"Max Monsters Allowed: {flatLimitValue}",
-                ChallengeModifierType.LimitedTrapPlacement => $"Max Traps Allowed: {flatLimitValue}",
                 ChallengeModifierType.ReducedStartingGold => $"Budget Cap: {flatLimitValue} Gold",
                 ChallengeModifierType.IncreasedBossDamage => $"Boss Damage x{multiplierValue:0.00}",
                 ChallengeModifierType.NoHealing => "No Healing / Regen Disabled",
@@ -56,7 +54,6 @@ namespace DreamDungeon
         public float EnemyCountMultiplier { get; private set; } = 1.0f;
         public float RewardMultiplier { get; private set; } = 1.0f;
         public int MaxAllowedMonsters { get; private set; } = -1;
-        public int MaxAllowedTraps { get; private set; } = -1;
         public int BudgetGoldCap { get; private set; } = -1;
         public bool DisableHealing { get; private set; } = false;
         public bool IsActive { get; private set; } = false;
@@ -70,7 +67,6 @@ namespace DreamDungeon
             EnemyCountMultiplier = 1.0f;
             RewardMultiplier = 1.0f;
             MaxAllowedMonsters = -1;
-            MaxAllowedTraps = -1;
             BudgetGoldCap = -1;
             DisableHealing = false;
             IsActive = false;
@@ -101,9 +97,6 @@ namespace DreamDungeon
                         break;
                     case ChallengeModifierType.ReducedMonsterCapacity:
                         MaxAllowedMonsters = Mathf.Max(0, m.flatLimitValue);
-                        break;
-                    case ChallengeModifierType.LimitedTrapPlacement:
-                        MaxAllowedTraps = Mathf.Max(0, m.flatLimitValue);
                         break;
                     case ChallengeModifierType.ReducedStartingGold:
                         BudgetGoldCap = Mathf.Max(0, m.flatLimitValue);

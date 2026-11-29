@@ -16,7 +16,6 @@ namespace DreamDungeon
             { "entrance", 1 },
             { "spawner", 1 },
             { "monster_room", 1 },
-            { "trap_room", 1 },
             { "magic_room", 4 },
             { "boss_room", 5 },
             { "dark_room", 8 }
@@ -48,14 +47,6 @@ namespace DreamDungeon
             { "shadow_creature", 6 },
             { "treant", 6 },
             { "beholder", 7 }
-        };
-
-        private readonly Dictionary<string, int> _trapUnlockLevels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
-        {
-            { "spike_trap", 1 },
-            { "poison_trap", 2 },
-            { "arrow_trap", 3 },
-            { "fire_trap", 6 }
         };
 
         private readonly Dictionary<string, int> _bossUnlockLevels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
@@ -112,12 +103,6 @@ namespace DreamDungeon
             return _monsterUnlockLevels.TryGetValue(monsterId, out int lvl) ? lvl : 1;
         }
 
-        public int GetRequiredLevelForTrap(string trapId)
-        {
-            if (string.IsNullOrEmpty(trapId)) return 1;
-            return _trapUnlockLevels.TryGetValue(trapId, out int lvl) ? lvl : 1;
-        }
-
         public int GetRequiredLevelForBoss(string bossId)
         {
             if (string.IsNullOrEmpty(bossId)) return 1;
@@ -147,11 +132,6 @@ namespace DreamDungeon
             return currentLevel >= GetRequiredLevelForMonster(monsterId);
         }
 
-        public bool IsTrapUnlocked(string trapId, int currentLevel)
-        {
-            return currentLevel >= GetRequiredLevelForTrap(trapId);
-        }
-
         public bool IsBossUnlocked(string bossId, int currentLevel)
         {
             return currentLevel >= GetRequiredLevelForBoss(bossId);
@@ -172,10 +152,6 @@ namespace DreamDungeon
             foreach (var kvp in _monsterUnlockLevels)
             {
                 if (kvp.Value == level) list.Add($"Monster: {kvp.Key}");
-            }
-            foreach (var kvp in _trapUnlockLevels)
-            {
-                if (kvp.Value == level) list.Add($"Trap: {kvp.Key}");
             }
             foreach (var kvp in _bossUnlockLevels)
             {

@@ -163,8 +163,8 @@ namespace DreamDungeon
                     QuestType.Main, QuestObjectiveType.UnlockRoom, 1, 700, 180, 220,
                     chapter: 3, chapterTitle: "Chapter 3: Prepare for Battle", order: 2, unlockReq: "main_c3_q1", filter: "boss_room"),
 
-                MakeQuest("main_c3_q3", "Place a Trap", "Install 1 Trap inside a Trap Room to ambush raiders.",
-                    QuestType.Main, QuestObjectiveType.PlaceTrap, 1, 750, 200, 250,
+                MakeQuest("main_c3_q3", "Strengthen Defense", "Deploy 2 Monsters inside Monster Rooms to ambush raiders.",
+                    QuestType.Main, QuestObjectiveType.PlaceMonster, 2, 750, 200, 250,
                     chapter: 3, chapterTitle: "Chapter 3: Prepare for Battle", order: 3, unlockReq: "main_c3_q2"),
 
                 MakeQuest("main_c3_q4", "Defeat First Boss", "Win a raid or complete a Boss encounter.",
@@ -182,9 +182,6 @@ namespace DreamDungeon
 
                 MakeQuest("daily_place_monsters", "Place 3 Monsters", "Deploy 3 monsters into Monster Rooms.",
                     QuestType.Daily, QuestObjectiveType.PlaceMonster, 3, 180, 30, 45, repeatable: true),
-
-                MakeQuest("daily_place_traps", "Place 2 Traps", "Install 2 traps inside Trap Rooms.",
-                    QuestType.Daily, QuestObjectiveType.PlaceTrap, 2, 180, 30, 45, repeatable: true),
 
                 MakeQuest("daily_earn_gold", "Earn 500 Gold", "Accumulate 500 Gold from raids or rewards.",
                     QuestType.Daily, QuestObjectiveType.EarnGold, 500, 150, 40, 50, repeatable: true),
@@ -218,9 +215,6 @@ namespace DreamDungeon
                 // ==========================================
                 MakeQuest("special_unlock_monster", "Monster Collector", "Purchase or unlock 3 monsters for your army.",
                     QuestType.Special, QuestObjectiveType.UnlockMonster, 3, 400, 100, 120),
-
-                MakeQuest("special_unlock_trap", "Trap Engineer", "Purchase or unlock 3 traps for your corridors.",
-                    QuestType.Special, QuestObjectiveType.UnlockTrap, 3, 400, 100, 120),
 
                 MakeQuest("special_soul_harvester", "Soul Harvester", "Collect 300 Soul from raids and rewards.",
                     QuestType.Special, QuestObjectiveType.EarnSoul, 300, 600, 150, 200),

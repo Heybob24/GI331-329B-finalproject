@@ -338,18 +338,15 @@ namespace DreamDungeon.Tests
                 curr.Configure(3000, 500, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
                 var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 rm.Configure(grid, null, 9, 9, 3000);
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
                 var monsterInv = go.AddComponent<MonsterInventoryManager>();
                 monsterInv.Configure(monsterDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
                 rm.ConfigureRoomSystems(roomDb, curr, roomInv);
-                rm.ConfigureUnitInventories(monsterInv, trapInv);
-                rm.ConfigureUnitDefinitions(monsterDb, trapDb);
+                rm.ConfigureUnitInventories(monsterInv);
+                rm.ConfigureUnitDefinitions(monsterDb);
                 rm.Initialize();
 
                 var prog = go.AddComponent<DungeonProgressionManager>();
@@ -359,18 +356,13 @@ namespace DreamDungeon.Tests
                 var cm = go.AddComponent<CampaignManager>();
                 var diffMgr = go.AddComponent<DifficultyManager>();
 
-                // Test 37, 38, 39, 40: Dungeon Editor, Monster, Trap, and Boss placement work alongside Campaign
+                // Test 37, 38, 39, 40: Dungeon Editor, Monster, and Boss placement work alongside Campaign
                 roomInv.TryAddOwned(roomDb.FindById("monster_room"), 1, out _);
-                roomInv.TryAddOwned(roomDb.FindById("trap_room"), 1, out _);
                 monsterInv.TryAddOwned(monsterDb.FindById("slime"), 1, out _);
-                trapInv.TryAddOwned(trapDb.FindById("spike_trap"), 1, out _);
 
                 Assert(rm.TryPlace(roomDb.FindById("monster_room"), new Vector2Int(3, 5), 0, out _), "Room placement works");
-                Assert(rm.TryPlace(roomDb.FindById("trap_room"), new Vector2Int(4, 5), 0, out _), "Trap Room placement works");
                 var mRoom = rm.GetRoomAt(new Vector2Int(3, 5));
-                var tRoom = rm.GetRoomAt(new Vector2Int(4, 5));
                 Assert(rm.TryPlaceMonster(new MonsterInstanceData { instanceId = "m_m8", monsterId = "slime", roomInstanceId = mRoom.instanceId, localPosition = Vector2.zero, level = 1 }, 3, out _), "Monster placement works");
-                Assert(rm.TryPlaceTrap(new TrapInstanceData { instanceId = "t_m8", trapId = "spike_trap", roomInstanceId = tRoom.instanceId, localPosition = Vector2.zero, level = 1 }, 3, out _), "Trap placement works");
 
                 // Undo/Redo still works
                 Assert(rm.TryUndo(out _) && rm.TryRedo(out _), "Dungeon Editor Undo/Redo works");

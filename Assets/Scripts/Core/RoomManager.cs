@@ -12,9 +12,7 @@ namespace DreamDungeon
         [SerializeField] private CurrencyManager currencyManager;
         [SerializeField] private RoomInventoryManager inventoryManager;
         [SerializeField] private MonsterInventoryManager monsterInventoryManager;
-        [SerializeField] private TrapInventoryManager trapInventoryManager;
         [SerializeField] private MonsterDatabase monsterDatabase;
-        [SerializeField] private TrapDatabase trapDatabase;
         [SerializeField, Min(0)] private int startingGold = 1000;
         [SerializeField] private int gridWidth = 9;
         [SerializeField] private int gridHeight = 9;
@@ -36,7 +34,6 @@ namespace DreamDungeon
         public RoomDatabase RoomsDatabase => roomDatabase;
         public IReadOnlyList<RoomData> RoomCatalog => roomCatalog;
         public MonsterDatabase Monsters => monsterDatabase;
-        public TrapDatabase Traps => trapDatabase;
         public bool CanUndo => undoStack.Count > 0;
         public bool CanRedo => redoStack.Count > 0;
         public DungeonPathfinder Pathfinder => pathfinder;
@@ -45,7 +42,6 @@ namespace DreamDungeon
         public event Action<int> GoldChanged;
         public event Action<DungeonRoomInstanceData> RoomPlaced;
         public event Action<MonsterInstanceData> MonsterPlaced;
-        public event Action<TrapInstanceData> TrapPlaced;
         public event Action<BossInstanceData> BossPlaced;
 
         public void Configure(DungeonGrid dungeonGrid, RoomData[] catalog, int width, int height, int initialGold)
@@ -64,14 +60,14 @@ namespace DreamDungeon
             inventoryManager = inventory;
         }
 
-        public void ConfigureUnitInventories(MonsterInventoryManager monsters, TrapInventoryManager traps)
+        public void ConfigureUnitInventories(MonsterInventoryManager monsters)
         {
-            monsterInventoryManager = monsters; trapInventoryManager = traps;
+            monsterInventoryManager = monsters;
         }
 
-        public void ConfigureUnitDefinitions(MonsterDatabase monsters, TrapDatabase traps)
+        public void ConfigureUnitDefinitions(MonsterDatabase monsters)
         {
-            monsterDatabase = monsters; trapDatabase = traps;
+            monsterDatabase = monsters;
         }
 
         private void Awake()
@@ -94,7 +90,6 @@ namespace DreamDungeon
             if (currencyManager == null) currencyManager = GetComponent<CurrencyManager>();
             if (inventoryManager == null) inventoryManager = GetComponent<RoomInventoryManager>();
             if (monsterInventoryManager == null) monsterInventoryManager = GetComponent<MonsterInventoryManager>();
-            if (trapInventoryManager == null) trapInventoryManager = GetComponent<TrapInventoryManager>();
             if (grid == null)
             {
                 Debug.LogError("RoomManager requires a DungeonGrid component.", this);
@@ -119,7 +114,6 @@ namespace DreamDungeon
             if (currencyManager == null) currencyManager = GetComponent<CurrencyManager>();
             if (inventoryManager == null) inventoryManager = GetComponent<RoomInventoryManager>();
             if (monsterInventoryManager == null) monsterInventoryManager = GetComponent<MonsterInventoryManager>();
-            if (trapInventoryManager == null) trapInventoryManager = GetComponent<TrapInventoryManager>();
 
             gridWidth = 9;
             gridHeight = 9;
@@ -143,7 +137,6 @@ namespace DreamDungeon
 
             inventoryManager?.ResetInventory();
             monsterInventoryManager?.ResetInventory();
-            trapInventoryManager?.ResetInventory();
 
             gold = Mathf.Max(0, startingGold);
             if (currencyManager != null)
@@ -153,11 +146,9 @@ namespace DreamDungeon
 
             GetComponent<RoomShopManager>()?.ResetShop();
             GetComponent<MonsterShopManager>()?.ResetShop();
-            GetComponent<TrapShopManager>()?.ResetShop();
             GetComponent<PlacementPreview>()?.Clear();
             GetComponent<RoomPlacement>()?.ResetPlacement();
             GetComponent<MonsterPlacementManager>()?.ResetPlacement();
-            GetComponent<TrapPlacementManager>()?.ResetPlacement();
             GetComponent<BossPlacementManager>()?.ResetPlacement();
 
             RefreshLayout();
@@ -247,6 +238,7 @@ namespace DreamDungeon
             RefreshLayout();
             RoomPlaced?.Invoke(instance);
             AudioManager.Instance?.PlaySFX(AudioId.Build_Room_Place);
+            HapticManager.TriggerMedium();
             if (data != null && data.roomType == DungeonRoomType.MagicRoom)
             {
                 AudioManager.Instance?.PlayAmbience(AudioId.Ambience_Magic_Portal, 0.8f);
@@ -284,6 +276,7 @@ namespace DreamDungeon
             layout.rooms.Add(CreatePathInstance(position));
             RefreshLayout();
             AudioManager.Instance?.PlaySFX(AudioId.Build_Path_Place);
+            HapticManager.TriggerLight();
             error = "Path tile placed. No Gold or room inventory used.";
             return true;
         }
@@ -350,7 +343,7 @@ namespace DreamDungeon
             }
             if (HasUnitInRoom(layout, instanceId))
             {
-                error = "Remove the room's monsters and traps before removing this room.";
+                error = "Remove the room's monsters or boss before removing this room.";
                 AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
                 return false;
             }
@@ -385,7 +378,7 @@ namespace DreamDungeon
             if (!monsterInventoryManager.CanPlace(instance.monsterId, out error)) return false;
             if (CountMonstersInRoom(room.instanceId) >= Mathf.Max(1, capacity)) { error = "This Monster Room is full."; return false; }
             if (HasMonsterAt(room.instanceId, instance.localPosition, null)) { error = "Another monster already occupies that position."; return false; }
-            SaveUndoPoint(); layout.monsters.Add(instance); RefreshLayout(); MonsterPlaced?.Invoke(instance); error = string.Empty; return true;
+            SaveUndoPoint(); layout.monsters.Add(instance); RefreshLayout(); MonsterPlaced?.Invoke(instance); HapticManager.TriggerMedium(); error = string.Empty; return true;
         }
 
         public bool TryRemoveMonster(string instanceId, out string error)
@@ -416,50 +409,6 @@ namespace DreamDungeon
             MonsterInstanceData instance = FindMonster(instanceId);
             if (instance == null) { error = "Placed monster was not found."; return false; }
             if (level < 1 || level > maxLevel) { error = "Monster level exceeds its configured maximum."; return false; }
-            SaveUndoPoint(undoGoldDelta, undoSoulDelta); instance.level = level; RefreshLayout(); error = string.Empty; return true;
-        }
-
-        public bool TryPlaceTrap(TrapInstanceData instance, int capacity, out string error)
-        {
-            DungeonRoomInstanceData room = FindById(instance?.roomInstanceId);
-            if (room == null || room.roomType != DungeonRoomType.TrapRoom) { error = "Traps can only be placed inside Trap Rooms."; return false; }
-            if (instance == null || string.IsNullOrWhiteSpace(instance.instanceId) || FindTrap(instance.instanceId) != null) { error = "Trap instance ID is missing or already used."; return false; }
-            if (!IsLocalPositionValid(instance.localPosition)) { error = "Trap position must stay within its room."; return false; }
-            if (trapInventoryManager == null) { error = "Trap Inventory Manager is not configured."; return false; }
-            if (!trapInventoryManager.CanPlace(instance.trapId, out error)) return false;
-            if (CountTrapsInRoom(room.instanceId) >= Mathf.Max(1, capacity)) { error = "This Trap Room is full."; return false; }
-            if (HasTrapAt(room.instanceId, instance.localPosition, null)) { error = "Another trap already occupies that position."; return false; }
-            SaveUndoPoint(); layout.traps.Add(instance); RefreshLayout(); TrapPlaced?.Invoke(instance); error = string.Empty; return true;
-        }
-
-        public bool TryRemoveTrap(string instanceId, out string error)
-        {
-            TrapInstanceData instance = FindTrap(instanceId);
-            if (instance == null) { error = "Placed trap was not found."; return false; }
-            SaveUndoPoint(); layout.traps.Remove(instance); RefreshLayout(); error = string.Empty; return true;
-        }
-
-        public bool TryMoveTrap(string instanceId, string roomInstanceId, Vector2 localPosition, int capacity, out string error)
-        {
-            TrapInstanceData instance = FindTrap(instanceId);
-            DungeonRoomInstanceData room = FindById(roomInstanceId);
-            if (instance == null) { error = "Placed trap was not found."; return false; }
-            if (room == null || room.roomType != DungeonRoomType.TrapRoom) { error = "Choose a Trap Room as the destination."; return false; }
-            if (!IsLocalPositionValid(localPosition)) { error = "Trap position must stay within its room."; return false; }
-            int count = CountTrapsInRoom(roomInstanceId);
-            if (instance.roomInstanceId != roomInstanceId && count >= Mathf.Max(1, capacity)) { error = "This Trap Room is full."; return false; }
-            if (HasTrapAt(roomInstanceId, localPosition, instanceId)) { error = "Another trap already occupies that position."; return false; }
-            SaveUndoPoint(); instance.roomInstanceId = roomInstanceId; instance.localPosition = localPosition; RefreshLayout(); error = string.Empty; return true;
-        }
-
-        public bool TrySetTrapLevel(string instanceId, int level, int maxLevel, out string error)
-            => TrySetTrapLevel(instanceId, level, maxLevel, 0, 0, out error);
-
-        public bool TrySetTrapLevel(string instanceId, int level, int maxLevel, int undoGoldDelta, int undoSoulDelta, out string error)
-        {
-            TrapInstanceData instance = FindTrap(instanceId);
-            if (instance == null) { error = "Placed trap was not found."; return false; }
-            if (level < 1 || level > maxLevel) { error = "Trap level exceeds its configured maximum."; return false; }
             SaveUndoPoint(undoGoldDelta, undoSoulDelta); instance.level = level; RefreshLayout(); error = string.Empty; return true;
         }
 
@@ -516,6 +465,7 @@ namespace DreamDungeon
             layout.bosses.Add(instance);
             RefreshLayout();
             BossPlaced?.Invoke(instance);
+            HapticManager.TriggerMedium();
             error = string.Empty;
             return true;
         }
@@ -548,10 +498,8 @@ namespace DreamDungeon
         }
 
         public MonsterInstanceData FindMonster(string id) => FindByInstanceId(layout?.monsters, id);
-        public TrapInstanceData FindTrap(string id) => FindByInstanceId(layout?.traps, id);
         public BossInstanceData FindBoss(string id) => FindByInstanceId(layout?.bosses, id);
         public int CountMonstersInRoom(string roomId) => CountInRoom(layout?.monsters, roomId);
-        public int CountTrapsInRoom(string roomId) => CountInRoom(layout?.traps, roomId);
         public int CountBossesInRoom(string roomId) => CountInRoom(layout?.bosses, roomId);
         public BossInstanceData GetBossAtRoom(string roomInstanceId)
         {
@@ -600,9 +548,7 @@ namespace DreamDungeon
 
             var unitIds = new HashSet<string>();
             var monsterPositions = new HashSet<string>();
-            var trapPositions = new HashSet<string>();
             var monsterCounts = new Dictionary<string, int>();
-            var trapCounts = new Dictionary<string, int>();
             foreach (MonsterInstanceData unit in restored.monsters)
             {
                 DungeonRoomInstanceData room = unit != null ? restored.rooms.Find(r => r.instanceId == unit.roomInstanceId) : null;
@@ -613,17 +559,6 @@ namespace DreamDungeon
                 if (!monsterPositions.Add(PositionKey(unit.roomInstanceId, unit.localPosition))) { error = "Saved layout contains overlapping monster positions."; return false; }
                 monsterCounts.TryGetValue(room.instanceId, out int count); monsterCounts[room.instanceId] = ++count;
                 if (count > UnitRoomCapacity(room)) { error = "Saved Monster Room exceeds its capacity."; return false; }
-            }
-            foreach (TrapInstanceData unit in restored.traps)
-            {
-                DungeonRoomInstanceData room = unit != null ? restored.rooms.Find(r => r.instanceId == unit.roomInstanceId) : null;
-                TrapData definition = unit != null && trapDatabase != null ? trapDatabase.FindById(unit.trapId) : null;
-                if (unit == null || string.IsNullOrWhiteSpace(unit.instanceId) || !unitIds.Add(unit.instanceId) || definition == null || unit.level < 1 || unit.level > definition.maxLevel ||
-                    room == null || room.roomType != DungeonRoomType.TrapRoom || !IsLocalPositionValid(unit.localPosition))
-                { error = "Saved layout contains an invalid trap instance or room reference."; return false; }
-                if (!trapPositions.Add(PositionKey(unit.roomInstanceId, unit.localPosition))) { error = "Saved layout contains overlapping trap positions."; return false; }
-                trapCounts.TryGetValue(room.instanceId, out int count); trapCounts[room.instanceId] = ++count;
-                if (count > UnitRoomCapacity(room)) { error = "Saved Trap Room exceeds its capacity."; return false; }
             }
 
             if (!HasExactlyOne(restored, DungeonRoomType.Entrance) || !HasExactlyOne(restored, DungeonRoomType.DungeonCore))
@@ -695,7 +630,6 @@ namespace DreamDungeon
         private void RefreshLayout()
         {
             if (layout.monsters == null) layout.monsters = new List<MonsterInstanceData>();
-            if (layout.traps == null) layout.traps = new List<TrapInstanceData>();
             if (layout.bosses == null) layout.bosses = new List<BossInstanceData>();
             grid.RefreshCellStates(layout);
             LayoutChanged?.Invoke();
@@ -707,7 +641,6 @@ namespace DreamDungeon
             foreach (T item in instances)
             {
                 if (item is MonsterInstanceData monster && monster.instanceId == id) return item;
-                if (item is TrapInstanceData trap && trap.instanceId == id) return item;
                 if (item is BossInstanceData boss && boss.instanceId == id) return item;
             }
             return null;
@@ -719,7 +652,6 @@ namespace DreamDungeon
             foreach (T item in instances)
             {
                 if (item is MonsterInstanceData monster && monster.roomInstanceId == roomId) count++;
-                if (item is TrapInstanceData trap && trap.roomInstanceId == roomId) count++;
                 if (item is BossInstanceData boss && boss.roomInstanceId == roomId) count++;
             }
             return count;
@@ -729,13 +661,6 @@ namespace DreamDungeon
         {
             if (layout.monsters == null) return false;
             foreach (MonsterInstanceData item in layout.monsters)
-                if (item.roomInstanceId == roomId && item.instanceId != ignoredId && Vector2.Distance(item.localPosition, position) < .001f) return true;
-            return false;
-        }
-        private bool HasTrapAt(string roomId, Vector2 position, string ignoredId)
-        {
-            if (layout.traps == null) return false;
-            foreach (TrapInstanceData item in layout.traps)
                 if (item.roomInstanceId == roomId && item.instanceId != ignoredId && Vector2.Distance(item.localPosition, position) < .001f) return true;
             return false;
         }
@@ -749,7 +674,6 @@ namespace DreamDungeon
         private static bool HasUnitInRoom(DungeonLayoutData data, string roomId)
         {
             if (data.monsters != null) foreach (MonsterInstanceData unit in data.monsters) if (unit.roomInstanceId == roomId) return true;
-            if (data.traps != null) foreach (TrapInstanceData unit in data.traps) if (unit.roomInstanceId == roomId) return true;
             if (data.bosses != null) foreach (BossInstanceData unit in data.bosses) if (unit.roomInstanceId == roomId) return true;
             return false;
         }

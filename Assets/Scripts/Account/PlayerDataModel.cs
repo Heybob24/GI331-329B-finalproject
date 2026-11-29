@@ -43,7 +43,6 @@ namespace DreamDungeon
         public string dungeonLayoutJson = string.Empty;
         public List<string> unlockedRooms = new List<string>();
         public List<string> placedMonsters = new List<string>();
-        public List<string> placedTraps = new List<string>();
         public int dungeonCoreLevel = 1;
         public int gridDimension = 9;
         public int facilityGoldLevel = 1;
@@ -51,7 +50,6 @@ namespace DreamDungeon
         public int facilityCapacityLevel = 1;
         public string roomInventoryJson = string.Empty;
         public string monsterInventoryJson = string.Empty;
-        public string trapInventoryJson = string.Empty;
     }
 
     [Serializable]
@@ -60,7 +58,6 @@ namespace DreamDungeon
         public int playerLevel = 1;
         public int exp = 0;
         public List<string> unlockedMonsters = new List<string>();
-        public List<string> unlockedTraps = new List<string>();
         public List<string> completedCampaignStages = new List<string>();
         public string dungeonProgressionJson = string.Empty;
         public string campaignSaveJson = string.Empty;

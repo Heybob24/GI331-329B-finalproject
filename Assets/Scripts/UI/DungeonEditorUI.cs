@@ -23,16 +23,12 @@ namespace DreamDungeon
         private RoomDetailsUI detailsUI;
         private MonsterShopUI monsterShopUI;
         private MonsterInventoryUI monsterInventoryUI;
-        private TrapShopUI trapShopUI;
-        private TrapInventoryUI trapInventoryUI;
         private MonsterPlacementManager monsterPlacement;
-        private TrapPlacementManager trapPlacement;
         private DungeonProgressionUI progressionUI;
         private BossSelectionUI bossUI;
         private DungeonUpgradeUI upgradeUI;
         private BossPlacementManager bossPlacement;
         private MonsterDetailsUI monsterDetailsUI;
-        private TrapDetailsUI trapDetailsUI;
         private QuestUIManager questUI;
         private AchievementUIManager achievementUI;
         private QuestNotificationUI notificationUI;
@@ -56,11 +52,10 @@ namespace DreamDungeon
         }
 
         public void ConfigureMilestone4(MonsterShopUI monsterShop, MonsterInventoryUI monsterInventory,
-            TrapShopUI trapShop, TrapInventoryUI trapInventory, MonsterPlacementManager monsterPlace, TrapPlacementManager trapPlace)
+            MonsterPlacementManager monsterPlace)
         {
             monsterShopUI = monsterShop; monsterInventoryUI = monsterInventory;
-            trapShopUI = trapShop; trapInventoryUI = trapInventory;
-            monsterPlacement = monsterPlace; trapPlacement = trapPlace;
+            monsterPlacement = monsterPlace;
         }
 
         public void ConfigureMilestone6(DungeonProgressionUI progUI, BossSelectionUI bUI, DungeonUpgradeUI upUI, BossPlacementManager bPlace)
@@ -95,16 +90,12 @@ namespace DreamDungeon
             if (detailsUI == null) detailsUI = FindAnyObjectByType<RoomDetailsUI>();
             if (monsterShopUI == null) monsterShopUI = FindAnyObjectByType<MonsterShopUI>();
             if (monsterInventoryUI == null) monsterInventoryUI = FindAnyObjectByType<MonsterInventoryUI>();
-            if (trapShopUI == null) trapShopUI = FindAnyObjectByType<TrapShopUI>();
-            if (trapInventoryUI == null) trapInventoryUI = FindAnyObjectByType<TrapInventoryUI>();
             if (monsterPlacement == null) monsterPlacement = FindAnyObjectByType<MonsterPlacementManager>();
-            if (trapPlacement == null) trapPlacement = FindAnyObjectByType<TrapPlacementManager>();
             if (progressionUI == null) progressionUI = FindAnyObjectByType<DungeonProgressionUI>();
             if (bossUI == null) bossUI = FindAnyObjectByType<BossSelectionUI>();
             if (upgradeUI == null) upgradeUI = FindAnyObjectByType<DungeonUpgradeUI>();
             if (bossPlacement == null) bossPlacement = FindAnyObjectByType<BossPlacementManager>();
             if (monsterDetailsUI == null) monsterDetailsUI = FindAnyObjectByType<MonsterDetailsUI>();
-            if (trapDetailsUI == null) trapDetailsUI = FindAnyObjectByType<TrapDetailsUI>();
             EnsureMilestone7Systems();
             headerText = FindText("Header");
             levelValueText = FindText("LevelValue");
@@ -137,11 +128,8 @@ namespace DreamDungeon
             Wire("UndoButton", Undo);
             Wire("RedoButton", Redo);
             Wire("MonsterButton", () => monsterInventoryUI?.Open());
-            Wire("TrapButton", () => trapInventoryUI?.Open());
             Wire("OpenMonsterShopButton", () => monsterShopUI?.Open());
             Wire("OpenMonsterInventoryButton", () => monsterInventoryUI?.Open());
-            Wire("OpenTrapShopButton", () => trapShopUI?.Open());
-            Wire("OpenTrapInventoryButton", () => trapInventoryUI?.Open());
             Wire("StartRaidButton", StartRaid);
             Wire("CloseNoticeButton", CloseNotice);
             Wire("OpenRoomShopButton", () => shopUI?.Open());
@@ -172,7 +160,6 @@ namespace DreamDungeon
                 OnToolChanged(placement.ActiveTool);
             }
             if (monsterPlacement != null) monsterPlacement.StatusChanged += SetStatus;
-            if (trapPlacement != null) trapPlacement.StatusChanged += SetStatus;
             if (bossPlacement != null) bossPlacement.StatusChanged += SetStatus;
             if (grid != null) grid.CellSelected += OnCellSelected;
             if (DungeonProgressionManager.Instance != null)
@@ -218,7 +205,7 @@ namespace DreamDungeon
             if (safeRootRt != null)
             {
                 redesignUI = FindAnyObjectByType<DungeonBuilderRedesignUI>() ?? gameObject.AddComponent<DungeonBuilderRedesignUI>();
-                redesignUI.Initialize(safeRootRt, this, roomManager, placement, grid, monsterPlacement, trapPlacement);
+                redesignUI.Initialize(safeRootRt, this, roomManager, placement, grid, monsterPlacement);
             }
 
             if (BattleSession.ReturnToEndlessMenuPending)
@@ -262,7 +249,6 @@ namespace DreamDungeon
                 placement.ToolChanged -= OnToolChanged;
             }
             if (monsterPlacement != null) monsterPlacement.StatusChanged -= SetStatus;
-            if (trapPlacement != null) trapPlacement.StatusChanged -= SetStatus;
             if (bossPlacement != null) bossPlacement.StatusChanged -= SetStatus;
             if (grid != null) grid.CellSelected -= OnCellSelected;
             if (DungeonProgressionManager.Instance != null)
@@ -318,10 +304,7 @@ namespace DreamDungeon
             detailsUI?.Close();
             monsterShopUI?.Close();
             monsterInventoryUI?.Close();
-            trapShopUI?.Close();
-            trapInventoryUI?.Close();
             monsterDetailsUI?.Close();
-            trapDetailsUI?.Close();
             progressionUI?.Close();
             bossUI?.Close();
             upgradeUI?.Close();
@@ -345,12 +328,9 @@ namespace DreamDungeon
                 MonsterDatabase monsterDb = roomManager != null && roomManager.Monsters != null
                     ? roomManager.Monsters
                     : Resources.Load<MonsterDatabase>("DreamDungeon/MonsterDatabase") ?? Resources.Load<MonsterDatabase>("MonsterDatabase");
-                TrapDatabase trapDb = roomManager != null && roomManager.Traps != null
-                    ? roomManager.Traps
-                    : Resources.Load<TrapDatabase>("DreamDungeon/TrapDatabase") ?? Resources.Load<TrapDatabase>("TrapDatabase");
                 CurrencyManager currency = builderObj.GetComponent<CurrencyManager>() ?? (roomManager != null ? roomManager.Currency : null);
 
-                if (monsterDb != null && trapDb != null)
+                if (monsterDb != null)
                 {
                     MonsterInventoryManager monsterInv = builderObj.GetComponent<MonsterInventoryManager>();
                     if (monsterInv == null)
@@ -363,21 +343,10 @@ namespace DreamDungeon
                         monsterInv.Configure(monsterDb, roomManager);
                     }
 
-                    TrapInventoryManager trapInv = builderObj.GetComponent<TrapInventoryManager>();
-                    if (trapInv == null)
-                    {
-                        trapInv = builderObj.AddComponent<TrapInventoryManager>();
-                        trapInv.Configure(trapDb, roomManager);
-                    }
-                    else if (trapInv.Database == null)
-                    {
-                        trapInv.Configure(trapDb, roomManager);
-                    }
-
                     if (roomManager != null)
                     {
-                        roomManager.ConfigureUnitInventories(monsterInv, trapInv);
-                        roomManager.ConfigureUnitDefinitions(monsterDb, trapDb);
+                        roomManager.ConfigureUnitInventories(monsterInv);
+                        roomManager.ConfigureUnitDefinitions(monsterDb);
                     }
 
                     MonsterShopManager mShop = builderObj.GetComponent<MonsterShopManager>();
@@ -391,17 +360,6 @@ namespace DreamDungeon
                         mShop.Configure(monsterDb, monsterInv, currency, 1);
                     }
 
-                    TrapShopManager tShop = builderObj.GetComponent<TrapShopManager>();
-                    if (tShop == null)
-                    {
-                        tShop = builderObj.AddComponent<TrapShopManager>();
-                        tShop.Configure(trapDb, trapInv, currency, 1);
-                    }
-                    else if (tShop.Database == null)
-                    {
-                        tShop.Configure(trapDb, trapInv, currency, 1);
-                    }
-
                     if (monsterPlacement == null) monsterPlacement = builderObj.GetComponent<MonsterPlacementManager>();
                     if (monsterPlacement == null)
                     {
@@ -409,25 +367,11 @@ namespace DreamDungeon
                         monsterPlacement.Configure(grid, roomManager, monsterDb, monsterInv, placement);
                     }
 
-                    if (trapPlacement == null) trapPlacement = builderObj.GetComponent<TrapPlacementManager>();
-                    if (trapPlacement == null)
-                    {
-                        trapPlacement = builderObj.AddComponent<TrapPlacementManager>();
-                        trapPlacement.Configure(grid, roomManager, trapDb, trapInv, placement);
-                    }
-
                     MonsterUpgradeManager mUpgrades = builderObj.GetComponent<MonsterUpgradeManager>();
                     if (mUpgrades == null)
                     {
                         mUpgrades = builderObj.AddComponent<MonsterUpgradeManager>();
                         mUpgrades.Configure(monsterDb, currency, roomManager);
-                    }
-
-                    TrapUpgradeManager tUpgrades = builderObj.GetComponent<TrapUpgradeManager>();
-                    if (tUpgrades == null)
-                    {
-                        tUpgrades = builderObj.AddComponent<TrapUpgradeManager>();
-                        tUpgrades.Configure(trapDb, currency, roomManager);
                     }
 
                     if (monsterShopUI == null) monsterShopUI = FindAnyObjectByType<MonsterShopUI>();
@@ -450,27 +394,6 @@ namespace DreamDungeon
                         monsterInventoryUI = gameObject.AddComponent<MonsterInventoryUI>();
                         monsterInventoryUI.Configure(safe, monsterInv, monsterDb, monsterPlacement, roomManager, monsterDetailsUI);
                     }
-
-                    if (trapShopUI == null) trapShopUI = FindAnyObjectByType<TrapShopUI>();
-                    if (trapShopUI == null && safe != null)
-                    {
-                        trapShopUI = gameObject.AddComponent<TrapShopUI>();
-                        trapShopUI.Configure(safe, tShop, trapDb, currency);
-                    }
-
-                    if (trapDetailsUI == null) trapDetailsUI = FindAnyObjectByType<TrapDetailsUI>();
-                    if (trapDetailsUI == null && safe != null)
-                    {
-                        trapDetailsUI = gameObject.AddComponent<TrapDetailsUI>();
-                        trapDetailsUI.Configure(safe, trapDb, roomManager, tUpgrades, trapPlacement);
-                    }
-
-                    if (trapInventoryUI == null) trapInventoryUI = FindAnyObjectByType<TrapInventoryUI>();
-                    if (trapInventoryUI == null && safe != null)
-                    {
-                        trapInventoryUI = gameObject.AddComponent<TrapInventoryUI>();
-                        trapInventoryUI.Configure(safe, trapInv, trapDb, trapPlacement, roomManager, trapDetailsUI);
-                    }
                 }
 
                 if (builderObj.GetComponent<QuestManager>() == null) builderObj.AddComponent<QuestManager>();
@@ -485,27 +408,25 @@ namespace DreamDungeon
             {
                 if (GameObject.Find("OpenMonsterShopButton") == null)
                 {
-                    // Reposition 2-button layout into 6-button Milestone 4+ layout
+                    // Balanced 4-button layout (Room Shop, Monster Shop, Rooms, Monsters)
                     GameObject roomShopBtn = GameObject.Find("OpenRoomShopButton");
                     if (roomShopBtn != null && roomShopBtn.TryGetComponent<RectTransform>(out var rsRt))
                     {
-                        rsRt.anchoredPosition = new Vector2(-390f, 680f);
-                        rsRt.sizeDelta = new Vector2(205f, 68f);
+                        rsRt.anchoredPosition = new Vector2(-260f, 680f);
+                        rsRt.sizeDelta = new Vector2(235f, 68f);
                         Text rsTxt = roomShopBtn.GetComponentInChildren<Text>();
-                        if (rsTxt != null) { rsTxt.fontSize = 15; rsTxt.GetComponent<RectTransform>().sizeDelta = new Vector2(181f, 56f); }
+                        if (rsTxt != null) { rsTxt.fontSize = 15; rsTxt.GetComponent<RectTransform>().sizeDelta = new Vector2(211f, 56f); }
                     }
                     GameObject roomInvBtn = GameObject.Find("OpenRoomInventoryButton");
                     if (roomInvBtn != null && roomInvBtn.TryGetComponent<RectTransform>(out var riRt))
                     {
-                        riRt.anchoredPosition = new Vector2(390f, 680f);
-                        riRt.sizeDelta = new Vector2(155f, 68f);
+                        riRt.anchoredPosition = new Vector2(-260f, 590f);
+                        riRt.sizeDelta = new Vector2(235f, 64f);
                         Text riTxt = roomInvBtn.GetComponentInChildren<Text>();
-                        if (riTxt != null) { riTxt.text = "ROOMS"; riTxt.fontSize = 15; riTxt.GetComponent<RectTransform>().sizeDelta = new Vector2(131f, 56f); }
+                        if (riTxt != null) { riTxt.text = "ROOMS"; riTxt.fontSize = 15; riTxt.GetComponent<RectTransform>().sizeDelta = new Vector2(211f, 56f); }
                     }
-                    RoomUIFactory.CreateButton(safe, "OpenMonsterShopButton", "MONSTER SHOP", new Vector2(-130f, 680f), new Vector2(235f, 68f), new Color(0.30f, 0.20f, 0.18f), 15);
-                    RoomUIFactory.CreateButton(safe, "OpenTrapShopButton", "TRAP SHOP", new Vector2(130f, 680f), new Vector2(205f, 68f), new Color(0.21f, 0.30f, 0.23f), 15);
-                    RoomUIFactory.CreateButton(safe, "OpenMonsterInventoryButton", "MONSTERS", new Vector2(-260f, 590f), new Vector2(235f, 64f), new Color(0.24f, 0.19f, 0.28f), 15);
-                    RoomUIFactory.CreateButton(safe, "OpenTrapInventoryButton", "TRAPS", new Vector2(260f, 590f), new Vector2(235f, 64f), new Color(0.18f, 0.29f, 0.24f), 15);
+                    RoomUIFactory.CreateButton(safe, "OpenMonsterShopButton", "MONSTER SHOP", new Vector2(260f, 680f), new Vector2(235f, 68f), new Color(0.30f, 0.20f, 0.18f), 15);
+                    RoomUIFactory.CreateButton(safe, "OpenMonsterInventoryButton", "MONSTERS", new Vector2(260f, 590f), new Vector2(235f, 64f), new Color(0.24f, 0.19f, 0.28f), 15);
                 }
             }
 
@@ -642,7 +563,6 @@ namespace DreamDungeon
         public void OpenChallengePanel() => challengeSelectionUI?.Open();
         public void OpenRoomShopPanel() => shopUI?.Open();
         public void OpenMonsterShopPanel() => monsterShopUI?.Open();
-        public void OpenTrapShopPanel() { /* Trap system disabled */ }
         public void OpenUpgradePanel() => upgradeUI?.Open();
         public void OpenQuestPanel()
         {
@@ -672,22 +592,16 @@ namespace DreamDungeon
             { ShowNotice("Raid cannot start: no walkable Path connects Entrance to Dungeon Core."); return; }
             string error = string.Empty;
             if (roomManager.Monsters == null || !roomManager.Monsters.ValidateDatabase(out error)) { ShowNotice("Raid cannot start: " + (roomManager.Monsters == null ? "Monster Database is not configured." : error)); return; }
-            if (roomManager.Traps == null || !roomManager.Traps.ValidateDatabase(out error)) { ShowNotice("Raid cannot start: " + (roomManager.Traps == null ? "Trap Database is not configured." : error)); return; }
             BattleConfiguration config = Resources.Load<BattleConfiguration>("DreamDungeon/BattleConfiguration");
             AdventurerDatabase adventurers = Resources.Load<AdventurerDatabase>("DreamDungeon/AdventurerDatabase");
             if (config == null || adventurers == null || !config.Validate(adventurers, out error))
             { ShowNotice("Raid cannot start: " + (config == null || adventurers == null ? "Battle Configuration or Adventurer Database is missing." : error)); return; }
-            if (layout.monsters == null || layout.traps == null) { ShowNotice("Raid cannot start: Monster or Trap instance data is missing."); return; }
+            if (layout.monsters == null) { ShowNotice("Raid cannot start: Monster instance data is missing."); return; }
             var ids = new HashSet<string>();
             foreach (MonsterInstanceData instance in layout.monsters)
             {
                 if (instance == null || string.IsNullOrWhiteSpace(instance.instanceId) || !ids.Add(instance.instanceId) || roomManager.Monsters.FindById(instance.monsterId) == null || roomManager.FindRoom(instance.roomInstanceId)?.roomType != DungeonRoomType.MonsterRoom)
                 { ShowNotice("Raid cannot start: a Monster instance is invalid or duplicated."); return; }
-            }
-            foreach (TrapInstanceData instance in layout.traps)
-            {
-                if (instance == null || string.IsNullOrWhiteSpace(instance.instanceId) || !ids.Add(instance.instanceId) || roomManager.Traps.FindById(instance.trapId) == null || roomManager.FindRoom(instance.roomInstanceId)?.roomType != DungeonRoomType.TrapRoom)
-                { ShowNotice("Raid cannot start: a Trap instance is invalid or duplicated."); return; }
             }
             CurrencyManager currency = roomManager.Currency;
             BattleSession.Begin(roomManager.LayoutToJson(), "DungeonEditor", currency != null ? currency.Gold : roomManager.Gold,

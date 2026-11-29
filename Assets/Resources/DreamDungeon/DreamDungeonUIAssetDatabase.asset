@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!114 &11400000
 MonoBehaviour:
@@ -24,7 +24,6 @@ MonoBehaviour:
   buttonRemove: {fileID: 21300000, guid: b998705e72910864db8dd5fe305f6d2d, type: 3}
   buttonRotate: {fileID: 21300000, guid: 1b5bae1bbaa1cee449e31d83156dd0cf, type: 3}
   buttonPath: {fileID: 21300000, guid: b400ba5fc39b2ca429ae9e725aed4593, type: 3}
-  buttonTrap: {fileID: 21300000, guid: 7b841d9a8ef33d34bac6645b1672737f, type: 3}
   buttonUndo: {fileID: 21300000, guid: 2a09baeb1f37c1e49bff121eacce4153, type: 3}
   buttonRedo: {fileID: 21300000, guid: 6c4ad020b5944f54f89edae2925cbb0b, type: 3}
   currencyCrystalCounter: {fileID: 21300000, guid: 033045110bc7aed49a18646b48bf2840, type: 3}
@@ -47,7 +46,6 @@ MonoBehaviour:
   iconRoomWood: {fileID: -1806678387, guid: c865c921b49210841943723477e3a43e, type: 3}
   iconRoomBrick: {fileID: 1615175370, guid: c865c921b49210841943723477e3a43e, type: 3}
   iconRoomObsidian: {fileID: -382522240, guid: c865c921b49210841943723477e3a43e, type: 3}
-  iconSpikeTrap: {fileID: 983244720, guid: 9c7cdc867fb7e874b899ef848d5ca8fe, type: 3}
   iconGoblin: {fileID: 2068809254, guid: 9c7cdc867fb7e874b899ef848d5ca8fe, type: 3}
   iconSlime: {fileID: -1008586914, guid: 9c7cdc867fb7e874b899ef848d5ca8fe, type: 3}
   iconSpider: {fileID: -601732629, guid: 9c7cdc867fb7e874b899ef848d5ca8fe, type: 3}

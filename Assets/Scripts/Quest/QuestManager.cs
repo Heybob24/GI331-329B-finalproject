@@ -469,7 +469,6 @@ namespace DreamDungeon
 
             var roomInv = FindAnyObjectByType<RoomInventoryManager>();
             var monsterInv = FindAnyObjectByType<MonsterInventoryManager>();
-            var trapInv = FindAnyObjectByType<TrapInventoryManager>();
 
             foreach (QuestRewardItem item in items)
             {
@@ -488,13 +487,6 @@ namespace DreamDungeon
                         {
                             MonsterData m = monsterInv.Database.FindById(item.itemId);
                             if (m != null) monsterInv.TryAddOwned(m, item.quantity, out _);
-                        }
-                        break;
-                    case QuestItemType.Trap:
-                        if (trapInv?.Database != null)
-                        {
-                            TrapData t = trapInv.Database.FindById(item.itemId);
-                            if (t != null) trapInv.TryAddOwned(t, item.quantity, out _);
                         }
                         break;
                 }
@@ -702,8 +694,6 @@ namespace DreamDungeon
                 RoomManager.Instance.RoomPlaced += OnRoomPlaced;
                 RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
                 RoomManager.Instance.MonsterPlaced += OnMonsterPlaced;
-                RoomManager.Instance.TrapPlaced -= OnTrapPlaced;
-                RoomManager.Instance.TrapPlaced += OnTrapPlaced;
                 RoomManager.Instance.BossPlaced -= OnBossPlaced;
                 RoomManager.Instance.BossPlaced += OnBossPlaced;
             }
@@ -720,13 +710,6 @@ namespace DreamDungeon
             {
                 monsterShop.PurchaseCompleted -= OnMonsterPurchased;
                 monsterShop.PurchaseCompleted += OnMonsterPurchased;
-            }
-
-            var trapShop = FindAnyObjectByType<TrapShopManager>();
-            if (trapShop != null)
-            {
-                trapShop.PurchaseCompleted -= OnTrapPurchased;
-                trapShop.PurchaseCompleted += OnTrapPurchased;
             }
         }
 
@@ -749,7 +732,6 @@ namespace DreamDungeon
             {
                 RoomManager.Instance.RoomPlaced -= OnRoomPlaced;
                 RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
-                RoomManager.Instance.TrapPlaced -= OnTrapPlaced;
                 RoomManager.Instance.BossPlaced -= OnBossPlaced;
             }
 
@@ -757,8 +739,6 @@ namespace DreamDungeon
             if (roomShop != null) roomShop.PurchaseCompleted -= OnRoomPurchased;
             var monsterShop = FindAnyObjectByType<MonsterShopManager>();
             if (monsterShop != null) monsterShop.PurchaseCompleted -= OnMonsterPurchased;
-            var trapShop = FindAnyObjectByType<TrapShopManager>();
-            if (trapShop != null) trapShop.PurchaseCompleted -= OnTrapPurchased;
         }
 
         private void OnCurrencyAdded(int goldAmount, int soulAmount, int crystalAmount)
@@ -820,12 +800,6 @@ namespace DreamDungeon
             ReportObjectiveProgress(QuestObjectiveType.PlaceMonster, 1, eventId: "PLACE_MONSTER_" + monster.instanceId, targetFilterId: monster.monsterId);
         }
 
-        private void OnTrapPlaced(TrapInstanceData trap)
-        {
-            if (trap == null) return;
-            ReportObjectiveProgress(QuestObjectiveType.PlaceTrap, 1, eventId: "PLACE_TRAP_" + trap.instanceId, targetFilterId: trap.trapId);
-        }
-
         private void OnBossPlaced(BossInstanceData boss)
         {
             if (boss == null) return;
@@ -842,12 +816,6 @@ namespace DreamDungeon
         {
             if (monster == null) return;
             ReportObjectiveProgress(QuestObjectiveType.UnlockMonster, 1, targetFilterId: monster.monsterId);
-        }
-
-        private void OnTrapPurchased(TrapData trap)
-        {
-            if (trap == null) return;
-            ReportObjectiveProgress(QuestObjectiveType.UnlockTrap, 1, targetFilterId: trap.trapId);
         }
     }
 }

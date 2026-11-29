@@ -657,32 +657,28 @@ namespace DreamDungeon.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             });
 
-            Run("TC_02_Shop_PurchaseTrapAndTrapRoomIncreasesInventory", () =>
+            Run("TC_02_Shop_PurchaseMonsterIncreasesInventory", () =>
             {
                 var go = new GameObject("TC_02");
                 var grid = go.AddComponent<DungeonGrid>();
                 var curr = go.AddComponent<CurrencyManager>();
                 curr.Configure(1000, 0, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
+                var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 rm.Configure(grid, null, 9, 9, 1000);
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
+                var monsterInv = go.AddComponent<MonsterInventoryManager>();
+                monsterInv.Configure(monsterDb, rm);
                 rm.ConfigureRoomSystems(roomDb, curr, roomInv);
-                rm.ConfigureUnitInventories(null, trapInv);
-                rm.ConfigureUnitDefinitions(null, trapDb);
-                var roomShop = go.AddComponent<RoomShopManager>();
-                roomShop.Configure(roomDb, curr, roomInv, 1);
-                var trapShop = go.AddComponent<TrapShopManager>();
-                trapShop.Configure(trapDb, trapInv, curr, 1);
+                rm.ConfigureUnitInventories(monsterInv);
+                rm.ConfigureUnitDefinitions(monsterDb);
+                var monsterShop = go.AddComponent<MonsterShopManager>();
+                monsterShop.Configure(monsterDb, monsterInv, curr, 1);
 
-                Assert(roomShop.TryPurchase("trap_room", out string rMsg), $"Trap Room purchase failed: {rMsg}");
-                Assert(roomInv.GetOwned("trap_room") == 1, "Trap Room inventory should increase to 1");
-                Assert(trapShop.TryPurchase("spike_trap", out string tMsg), $"Spike Trap purchase failed: {tMsg}");
-                Assert(trapInv.GetOwned("spike_trap") == 1, "Spike Trap inventory should increase to 1");
+                Assert(monsterShop.TryPurchase("slime", out string mMsg), $"Slime purchase failed: {mMsg}");
+                Assert(monsterInv.GetOwned("slime") == 1, "Slime inventory should increase to 1");
                 UnityEngine.Object.DestroyImmediate(go);
             });
 
@@ -694,30 +690,21 @@ namespace DreamDungeon.Tests
                 curr.Configure(1000, 0, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
                 var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 rm.Configure(grid, null, 9, 9, 1000);
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
                 var monsterInv = go.AddComponent<MonsterInventoryManager>();
                 monsterInv.Configure(monsterDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
                 var roomShop = go.AddComponent<RoomShopManager>();
                 roomShop.Configure(roomDb, curr, roomInv, 1);
                 var monsterShop = go.AddComponent<MonsterShopManager>();
                 monsterShop.Configure(monsterDb, monsterInv, curr, 1);
-                var trapShop = go.AddComponent<TrapShopManager>();
-                trapShop.Configure(trapDb, trapInv, curr, 1);
 
                 roomShop.TryPurchase("monster_room", out _); // 200G
                 Assert(curr.Gold == 800, $"Expected 800 Gold after Monster Room, got {curr.Gold}");
-                roomShop.TryPurchase("trap_room", out _); // 250G
-                Assert(curr.Gold == 550, $"Expected 550 Gold after Trap Room, got {curr.Gold}");
                 monsterShop.TryPurchase("slime", out _); // 100G
-                Assert(curr.Gold == 450, $"Expected 450 Gold after Slime, got {curr.Gold}");
-                trapShop.TryPurchase("spike_trap", out _); // 100G
-                Assert(curr.Gold == 350, $"Expected 350 Gold after Spike Trap, got {curr.Gold}");
+                Assert(curr.Gold == 700, $"Expected 700 Gold after Slime, got {curr.Gold}");
                 UnityEngine.Object.DestroyImmediate(go);
             });
 
@@ -728,26 +715,20 @@ namespace DreamDungeon.Tests
                 curr.Configure(50, 0, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
                 var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
                 var monsterInv = go.AddComponent<MonsterInventoryManager>();
                 monsterInv.Configure(monsterDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
                 var roomShop = go.AddComponent<RoomShopManager>();
                 roomShop.Configure(roomDb, curr, roomInv, 1);
                 var monsterShop = go.AddComponent<MonsterShopManager>();
                 monsterShop.Configure(monsterDb, monsterInv, curr, 1);
-                var trapShop = go.AddComponent<TrapShopManager>();
-                trapShop.Configure(trapDb, trapInv, curr, 1);
 
                 Assert(!roomShop.TryPurchase("monster_room", out string rErr) && rErr.Contains("Not Enough Gold"), $"Expected Not Enough Gold error, got {rErr}");
                 Assert(!monsterShop.TryPurchase("slime", out string mErr) && mErr.Contains("Not Enough Gold"), $"Expected Not Enough Gold error, got {mErr}");
-                Assert(!trapShop.TryPurchase("spike_trap", out string tErr) && tErr.Contains("Not Enough Gold"), $"Expected Not Enough Gold error, got {tErr}");
                 Assert(curr.Gold == 50, "Gold must not be deducted when insufficient");
-                Assert(roomInv.GetOwned("monster_room") == 0 && monsterInv.GetOwned("slime") == 0 && trapInv.GetOwned("spike_trap") == 0, "Inventory must not change when insufficient gold");
+                Assert(roomInv.GetOwned("monster_room") == 0 && monsterInv.GetOwned("slime") == 0, "Inventory must not change when insufficient gold");
                 UnityEngine.Object.DestroyImmediate(go);
             });
 
@@ -759,18 +740,15 @@ namespace DreamDungeon.Tests
                 curr.Configure(2000, 0, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
                 var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 rm.Configure(grid, null, 9, 9, 2000);
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
                 var monsterInv = go.AddComponent<MonsterInventoryManager>();
                 monsterInv.Configure(monsterDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
                 rm.ConfigureRoomSystems(roomDb, curr, roomInv);
-                rm.ConfigureUnitInventories(monsterInv, trapInv);
-                rm.ConfigureUnitDefinitions(monsterDb, trapDb);
+                rm.ConfigureUnitInventories(monsterInv);
+                rm.ConfigureUnitDefinitions(monsterDb);
                 rm.Initialize();
                 var preview = go.AddComponent<PlacementPreview>();
                 preview.Configure(grid);
@@ -778,18 +756,12 @@ namespace DreamDungeon.Tests
                 placement.Configure(grid, rm, preview);
                 var mPlace = go.AddComponent<MonsterPlacementManager>();
                 mPlace.Configure(grid, rm, monsterDb, monsterInv, placement);
-                var tPlace = go.AddComponent<TrapPlacementManager>();
-                tPlace.Configure(grid, rm, trapDb, trapInv, placement);
 
                 var mRoomData = roomDb.FindById("monster_room");
-                var tRoomData = roomDb.FindById("trap_room");
                 var slimeData = monsterDb.FindById("slime");
-                var spikeData = trapDb.FindById("spike_trap");
 
                 roomInv.TryAddOwned(mRoomData, 1, out _);
-                roomInv.TryAddOwned(tRoomData, 1, out _);
                 monsterInv.TryAddOwned(slimeData, 1, out _);
-                trapInv.TryAddOwned(spikeData, 1, out _);
 
                 // TC 6: Select and cancel placement -> inventory does not disappear
                 placement.SelectRoom(mRoomData);
@@ -799,22 +771,15 @@ namespace DreamDungeon.Tests
                 mPlace.CancelPlacement();
                 Assert(monsterInv.GetAvailable("slime") == 1, "Cancelling monster placement must not consume inventory");
 
-                // TC 5 & 7: Place Monster Room & Trap Room on Grid -> Available decreases by 1
+                // TC 5 & 7: Place Monster Room on Grid -> Available decreases by 1
                 Assert(rm.TryPlace(mRoomData, new Vector2Int(3, 5), 0, out string pErr1), $"Place monster_room failed: {pErr1}");
                 Assert(roomInv.GetAvailable("monster_room") == 0 && roomInv.GetPlaced("monster_room") == 1, "Monster Room available should decrease by 1");
-                Assert(rm.TryPlace(tRoomData, new Vector2Int(4, 5), 0, out string pErr2), $"Place trap_room failed: {pErr2}");
-                Assert(roomInv.GetAvailable("trap_room") == 0 && roomInv.GetPlaced("trap_room") == 1, "Trap Room available should decrease by 1");
 
-                // Place Monster inside Monster Room and Trap inside Trap Room
+                // Place Monster inside Monster Room
                 Assert(mPlace.SelectMonster("slime"), "Should select slime");
                 Assert(grid.TryGetCell(new Vector2Int(3, 5), out DungeonCell mCell), "Cell 3,5 should exist");
                 grid.SelectCell(mCell);
                 Assert(monsterInv.GetAvailable("slime") == 0 && monsterInv.GetPlaced("slime") == 1, "Slime available should decrease by 1 after placement");
-
-                Assert(tPlace.SelectTrap("spike_trap"), "Should select spike_trap");
-                Assert(grid.TryGetCell(new Vector2Int(4, 5), out DungeonCell tCell), "Cell 4,5 should exist");
-                grid.SelectCell(tCell);
-                Assert(trapInv.GetAvailable("spike_trap") == 0 && trapInv.GetPlaced("spike_trap") == 1, "Spike trap available should decrease by 1 after placement");
 
                 UnityEngine.Object.DestroyImmediate(go);
             });
@@ -827,18 +792,15 @@ namespace DreamDungeon.Tests
                 curr.Configure(1000, 0, 0);
                 var roomDb = AssetDatabase.LoadAssetAtPath<RoomDatabase>("Assets/Data/RoomDatabase.asset");
                 var monsterDb = AssetDatabase.LoadAssetAtPath<MonsterDatabase>("Assets/Data/MonsterDatabase.asset");
-                var trapDb = AssetDatabase.LoadAssetAtPath<TrapDatabase>("Assets/Data/TrapDatabase.asset");
                 var rm = go.AddComponent<RoomManager>();
                 rm.Configure(grid, null, 9, 9, 1000);
                 var roomInv = go.AddComponent<RoomInventoryManager>();
                 roomInv.Configure(roomDb, rm);
                 var monsterInv = go.AddComponent<MonsterInventoryManager>();
                 monsterInv.Configure(monsterDb, rm);
-                var trapInv = go.AddComponent<TrapInventoryManager>();
-                trapInv.Configure(trapDb, rm);
                 rm.ConfigureRoomSystems(roomDb, curr, roomInv);
-                rm.ConfigureUnitInventories(monsterInv, trapInv);
-                rm.ConfigureUnitDefinitions(monsterDb, trapDb);
+                rm.ConfigureUnitInventories(monsterInv);
+                rm.ConfigureUnitDefinitions(monsterDb);
                 rm.Initialize();
 
                 // Simulate dirty state from a previous run
@@ -865,8 +827,8 @@ namespace DreamDungeon.Tests
                 // TC 9: Grid cleared back to initial 7 rooms (Entrance, Core, 5 Paths)
                 Assert(rm.Layout.rooms.Count == 7, $"Expected 7 initial tiles on grid, got {rm.Layout.rooms.Count}");
                 Assert(rm.GetRoomAt(new Vector2Int(3, 5)) == null, "Previously placed Monster Room at (3,5) should be cleared");
-                // TC 10: Monsters, Traps, Bosses and BattleSession cleared
-                Assert(rm.Layout.monsters.Count == 0 && rm.Layout.traps.Count == 0 && rm.Layout.bosses.Count == 0, "Units from previous run must be cleared");
+                // TC 10: Monsters, Bosses and BattleSession cleared
+                Assert(rm.Layout.monsters.Count == 0 && rm.Layout.bosses.Count == 0, "Units from previous run must be cleared");
                 Assert(roomInv.GetOwned("monster_room") == 0 && monsterInv.GetOwned("slime") == 0, "Inventories from previous run must be cleared");
                 Assert(!BattleSession.IsReady && !BattleSession.ReturnPending, "BattleSession must be reset");
                 // TC 12: Start Raid validation passes on fresh reset layout

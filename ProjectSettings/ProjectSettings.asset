@@ -169,6 +169,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
+    Android: com.dreamdungeon.game
     Standalone: com.DefaultCompany.2D-URP
   buildNumber:
     Standalone: 0
@@ -272,8 +273,8 @@ PlayerSettings:
   AndroidTargetArchitectures: 2
   AndroidSplashScreenScale: 0
   androidSplashScreen: {fileID: 0}
-  AndroidKeystoreName: 
-  AndroidKeyaliasName: 
+  AndroidKeystoreName: D:/Gitproject/key/user.keystore
+  AndroidKeyaliasName: dreamdungeon
   AndroidEnableArmv9SecurityFeatures: 0
   AndroidEnableArm64MTE: 0
   AndroidBuildApkPerCpuArchitecture: 0
@@ -285,7 +286,7 @@ PlayerSettings:
   AndroidEnableTango: 0
   androidEnableBanner: 1
   androidUseLowAccuracyLocation: 0
-  androidUseCustomKeystore: 0
+  androidUseCustomKeystore: 1
   m_AndroidBanners:
   - width: 320
     height: 180
@@ -391,7 +392,10 @@ PlayerSettings:
       m_Height: 36
       m_Kind: 0
       m_SubKind: 
-  m_BuildTargetBatching: []
+  m_BuildTargetBatching:
+  - m_BuildTarget: Android
+    m_StaticBatching: 1
+    m_DynamicBatching: 0
   m_BuildTargetShaderSettings: []
   m_BuildTargetGraphicsJobs: []
   m_BuildTargetGraphicsJobMode: []
@@ -680,7 +684,7 @@ PlayerSettings:
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: UGS_CORE_ENABLED;UGS_AUTH_ENABLED;UGS_CLOUDSAVE_ENABLED;UGS_CLOUDCODE_ENABLED;UGS_ANALYTICS_ENABLED;UNITY_IAP_ENABLED;UNITY_ANALYTICS_EVENT_LOGS
+    Android: UGS_CORE_ENABLED;UGS_AUTH_ENABLED;UGS_CLOUDSAVE_ENABLED;UGS_CLOUDCODE_ENABLED;UGS_ANALYTICS_ENABLED;UNITY_IAP_ENABLED;UNITY_ANALYTICS_EVENT_LOGS;SENTIS_ANALYTICS_ENABLED;APP_UI_EDITOR_ONLY
     Standalone: SENTIS_ANALYTICS_ENABLED;APP_UI_EDITOR_ONLY;UGS_CORE_ENABLED;UGS_AUTH_ENABLED;UGS_CLOUDSAVE_ENABLED;UGS_CLOUDCODE_ENABLED;UGS_ANALYTICS_ENABLED;UNITY_IAP_ENABLED;UNITY_ANALYTICS_EVENT_LOGS
   additionalCompilerArguments: {}
   platformArchitecture: {}

@@ -31,7 +31,6 @@ namespace DreamDungeon
         Combat_Arrow_Shoot,
         Combat_Explosion,
         Monster_Death,
-        Trap_Trigger,
         Core_Damage,
         Wave_Start,
 
@@ -95,7 +94,6 @@ namespace DreamDungeon
         public AudioClip combatArrowShoot;
         public AudioClip combatExplosion;
         public AudioClip monsterDeath;
-        public AudioClip trapTrigger;
         public AudioClip coreDamage;
         public AudioClip waveStart;
 
@@ -147,7 +145,6 @@ namespace DreamDungeon
                 AudioId.Combat_Arrow_Shoot => combatArrowShoot,
                 AudioId.Combat_Explosion => combatExplosion,
                 AudioId.Monster_Death => monsterDeath,
-                AudioId.Trap_Trigger => trapTrigger,
                 AudioId.Core_Damage => coreDamage,
                 AudioId.Wave_Start => waveStart,
 

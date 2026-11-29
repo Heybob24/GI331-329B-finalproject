@@ -11,7 +11,6 @@ namespace DreamDungeon
         public int gridHeight = 9;
         public List<DungeonRoomInstanceData> rooms = new List<DungeonRoomInstanceData>();
         public List<MonsterInstanceData> monsters = new List<MonsterInstanceData>();
-        public List<TrapInstanceData> traps = new List<TrapInstanceData>();
         public List<BossInstanceData> bosses = new List<BossInstanceData>();
 
         public string ToJson() => JsonUtility.ToJson(this);
@@ -21,8 +20,10 @@ namespace DreamDungeon
             DungeonLayoutData data = JsonUtility.FromJson<DungeonLayoutData>(json);
             if (data == null) throw new ArgumentException("Dungeon layout JSON could not be read.", nameof(json));
             if (data.rooms == null) data.rooms = new List<DungeonRoomInstanceData>();
+            // Backward compatibility: strip any legacy removed room types (e.g. old TrapRoom enum value 4)
+            data.rooms.RemoveAll(r => r == null || !Enum.IsDefined(typeof(DungeonRoomType), r.roomType) ||
+                string.Equals(r.roomId, "trap_room", StringComparison.OrdinalIgnoreCase));
             if (data.monsters == null) data.monsters = new List<MonsterInstanceData>();
-            if (data.traps == null) data.traps = new List<TrapInstanceData>();
             if (data.bosses == null) data.bosses = new List<BossInstanceData>();
             return data;
         }

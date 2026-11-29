@@ -161,11 +161,11 @@ namespace DreamDungeon
                         }
                     }),
 
-                // Challenge 2: Trap Master
+                // Challenge 2: Lone Defender
                 MakeChallenge(
-                    "challenge_trap_master",
-                    "Challenge 2: Trap Master",
-                    "Defeat invading raiders primarily using traps! Monster placement is limited to at most 1 monster.",
+                    "challenge_lone_defender",
+                    "Challenge 2: Lone Defender",
+                    "Defeat invading raiders with a lean defense! Monster placement is limited to at most 2 monsters.",
                     StageDifficulty.Normal,
                     reqLevel: 1,
                     reqPrevChallenge: "challenge_monster_survival",
@@ -182,18 +182,17 @@ namespace DreamDungeon
                         new ChallengeModifierConfig
                         {
                             modifierType = ChallengeModifierType.ReducedMonsterCapacity,
-                            displayName = "Minimal Monsters",
-                            description = "At most 1 Monster allowed; rely on Traps!",
-                            flatLimitValue = 1,
+                            displayName = "Lean Defense",
+                            description = "At most 2 Monsters allowed.",
+                            flatLimitValue = 2,
                             multiplierValue = 1f
                         },
                         new ChallengeModifierConfig
                         {
-                            modifierType = ChallengeModifierType.LimitedTrapPlacement,
-                            displayName = "Trap Network Cap",
-                            description = "Up to 8 Traps can be placed.",
-                            flatLimitValue = 8,
-                            multiplierValue = 1f
+                            modifierType = ChallengeModifierType.IncreasedReward,
+                            displayName = "Defender Bonus",
+                            description = "+25% Reward Multiplier.",
+                            multiplierValue = 1.25f
                         }
                     }),
 
@@ -204,7 +203,7 @@ namespace DreamDungeon
                     "The Dungeon Core starts at 50% HP while enemies deal +35% increased damage.",
                     StageDifficulty.Hard,
                     reqLevel: 2,
-                    reqPrevChallenge: "challenge_trap_master",
+                    reqPrevChallenge: "challenge_lone_defender",
                     isBossRush: false,
                     eliteChance: 0.25f,
                     rule: ChallengeCompletionRule.MaintainCoreHpPercentage,
@@ -303,7 +302,7 @@ namespace DreamDungeon
                 MakeChallenge(
                     "challenge_limited_resources",
                     "Challenge 6: Limited Resources",
-                    "Complete 5 intense double-sized waves with a strict deployment budget (max 4 monsters, max 4 traps).",
+                    "Complete 5 intense double-sized waves with a strict deployment budget (max 4 monsters).",
                     StageDifficulty.VeryHard,
                     reqLevel: 5,
                     reqPrevChallenge: "challenge_boss_rush",
@@ -330,14 +329,6 @@ namespace DreamDungeon
                             modifierType = ChallengeModifierType.ReducedMonsterCapacity,
                             displayName = "Squad Cap (4 Monsters)",
                             description = "At most 4 Monsters may be deployed.",
-                            flatLimitValue = 4,
-                            multiplierValue = 1f
-                        },
-                        new ChallengeModifierConfig
-                        {
-                            modifierType = ChallengeModifierType.LimitedTrapPlacement,
-                            displayName = "Trap Cap (4 Traps)",
-                            description = "At most 4 Traps may be deployed.",
                             flatLimitValue = 4,
                             multiplierValue = 1f
                         },

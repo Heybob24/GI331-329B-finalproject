@@ -15,12 +15,10 @@ namespace DreamDungeon
         public int dungeonGridWidth = 9;
         public int dungeonGridHeight = 9;
         public int maxMonsterCapacity = 10;
-        public int maxTrapCapacity = 10;
 
         [Header("Unlocked Content IDs")]
         public List<string> unlockedRoomIds = new List<string>();
         public List<string> unlockedMonsterIds = new List<string>();
-        public List<string> unlockedTrapIds = new List<string>();
         public List<string> unlockedBossIds = new List<string>();
 
         [Header("Level-Up Rewards")]

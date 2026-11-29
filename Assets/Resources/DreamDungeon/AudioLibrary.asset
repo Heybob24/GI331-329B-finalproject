@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!114 &11400000
 MonoBehaviour:
@@ -35,7 +35,6 @@ MonoBehaviour:
   combatArrowShoot: {fileID: 8300000, guid: ae1edb42aa09ad24e9381f7388a33f81, type: 3}
   combatExplosion: {fileID: 8300000, guid: 22cccf3d582af924780fa43b2073fdd4, type: 3}
   monsterDeath: {fileID: 8300000, guid: b23b850a787fa9b448968774657dea62, type: 3}
-  trapTrigger: {fileID: 8300000, guid: c3b584a9d1c144445a1739fc0bbe047a, type: 3}
   coreDamage: {fileID: 8300000, guid: d5ccc3f07c3c72c4ca5b629b169d1f54, type: 3}
   waveStart: {fileID: 8300000, guid: 5d59244d2aaae8f4f91f05ae69b61f1d, type: 3}
   victory: {fileID: 8300000, guid: 87524f57d4c95f6448c6cb2d903ce3d7, type: 3}

@@ -35,7 +35,6 @@ namespace DreamDungeon
         public Sprite buttonRemove;
         public Sprite buttonRotate;
         public Sprite buttonPath;
-        public Sprite buttonTrap;
         public Sprite buttonUndo;
         public Sprite buttonRedo;
 
@@ -71,8 +70,7 @@ namespace DreamDungeon
         public Sprite iconRoomBrick;
         public Sprite iconRoomObsidian;
 
-        [Header("Sliced Icons — Monsters & Trap (Icon_Monsters_Set)")]
-        public Sprite iconSpikeTrap;
+        [Header("Sliced Icons — Monsters (Icon_Monsters_Set)")]
         public Sprite iconGoblin;
         public Sprite iconSlime;
         public Sprite iconSpider;
@@ -129,11 +127,6 @@ namespace DreamDungeon
                 1 => iconSlime,
                 _ => iconSpider
             };
-        }
-
-        public Sprite GetTrapFallbackIcon()
-        {
-            return iconSpikeTrap != null ? iconSpikeTrap : iconGemAmber;
         }
     }
 }

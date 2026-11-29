@@ -29,6 +29,7 @@ namespace DreamDungeon
         private TextMeshProUGUI sfxVolumeLabel;
         private TextMeshProUGUI ambienceVolumeLabel;
         private TextMeshProUGUI muteToggleLabel;
+        private TextMeshProUGUI vibrationToggleLabel;
         private TextMeshProUGUI qualityLabel;
         private bool suppressSliderEvents;
 
@@ -155,6 +156,7 @@ namespace DreamDungeon
             if (sfxVolumeLabel != null) sfxVolumeLabel.text = $"SFX VOLUME: {Mathf.RoundToInt(audio.SFXVolume * 100f)}%";
             if (ambienceVolumeLabel != null) ambienceVolumeLabel.text = $"AMBIENCE VOLUME: {Mathf.RoundToInt(audio.AmbienceVolume * 100f)}%";
             if (muteToggleLabel != null) muteToggleLabel.text = audio.IsMuted ? "MUTE: ON (MUTED)" : "MUTE: OFF";
+            if (vibrationToggleLabel != null) vibrationToggleLabel.text = HapticManager.IsEnabled ? "VIBRATION: ON" : "VIBRATION: OFF";
 
             if (qualityLabel != null)
             {
@@ -248,6 +250,13 @@ namespace DreamDungeon
         {
             AudioManager.EnsureInstance().ToggleMute();
             RefreshAudioAndQualityLabels();
+        }
+
+        private void ToggleVibration()
+        {
+            HapticManager.Toggle();
+            RefreshAudioAndQualityLabels();
+            PlayerDatabaseManager.Instance?.RequestAutoSave(captureFromGameSystems: true);
         }
 
         private void OnTestSoundClicked()
@@ -528,8 +537,11 @@ namespace DreamDungeon
             nStatusObj.GetComponent<LayoutElement>().preferredHeight = 26f;
             notifPermissionStatusText = UIStyleHelper.CreateTmp(nStatusObj.transform, "Txt", "Permission: Checking...", 14, theme.mutedText, TextAlignmentOptions.Left, FontStyles.Normal);
 
-            Button gfxBtn = UIStyleHelper.CreateThemedButton(content.transform, "GraphicsBtn", "GRAPHICS: HIGH", theme.secondaryButton, 58f, CycleGraphicsQuality);
+            GameObject gfxVibRow = CreateNotifButtonRow(content.transform, "GraphicsVibrationRow", 58f);
+            Button gfxBtn = UIStyleHelper.CreateThemedButton(gfxVibRow.transform, "GraphicsBtn", "GRAPHICS: HIGH", theme.secondaryButton, 58f, CycleGraphicsQuality);
             qualityLabel = gfxBtn.GetComponentInChildren<TextMeshProUGUI>();
+            Button vibBtn = UIStyleHelper.CreateThemedButton(gfxVibRow.transform, "VibrationToggleBtn", "VIBRATION: ON", theme.secondaryButton, 58f, ToggleVibration);
+            vibrationToggleLabel = vibBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             // Back Button
             GameObject backRow = new GameObject("BackRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));

@@ -488,8 +488,6 @@ namespace DreamDungeon
                 RoomManager.Instance.RoomPlaced += OnRoomPlaced;
                 RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
                 RoomManager.Instance.MonsterPlaced += OnMonsterPlaced;
-                RoomManager.Instance.TrapPlaced -= OnTrapPlaced;
-                RoomManager.Instance.TrapPlaced += OnTrapPlaced;
             }
         }
 
@@ -512,7 +510,6 @@ namespace DreamDungeon
             {
                 RoomManager.Instance.RoomPlaced -= OnRoomPlaced;
                 RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
-                RoomManager.Instance.TrapPlaced -= OnTrapPlaced;
             }
         }
 
@@ -579,12 +576,6 @@ namespace DreamDungeon
         {
             if (suppressTracking || monster == null) return;
             ReportProgress(QuestObjectiveType.PlaceMonster, 1, eventId: "ACH_PLACE_MONSTER_" + monster.instanceId);
-        }
-
-        private void OnTrapPlaced(TrapInstanceData trap)
-        {
-            if (suppressTracking || trap == null) return;
-            ReportProgress(QuestObjectiveType.PlaceTrap, 1, eventId: "ACH_PLACE_TRAP_" + trap.instanceId);
         }
     }
 }

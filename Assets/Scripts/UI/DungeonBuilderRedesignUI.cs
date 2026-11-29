@@ -9,8 +9,7 @@ namespace DreamDungeon
     public enum BuildToolTabType
     {
         Rooms = 0,
-        Traps = 1,
-        Monsters = 2
+        Monsters = 1
     }
 
     public sealed class DungeonBuilderRedesignUI : MonoBehaviour
@@ -22,10 +21,8 @@ namespace DreamDungeon
         private RoomPlacement roomPlacement;
         private DungeonGrid grid;
         private MonsterPlacementManager monsterPlacement;
-        private TrapPlacementManager trapPlacement;
         private RoomInventoryManager roomInventory;
         private MonsterInventoryManager monsterInventory;
-        private TrapInventoryManager trapInventory;
 
         private GameObject redesignRoot;
         private GameObject leftInfoPanel;
@@ -49,7 +46,6 @@ namespace DreamDungeon
         // Right Build Tools Panel
         private BuildToolTabType activeTab = BuildToolTabType.Rooms;
         private Image tabRoomsBg;
-        private Image tabTrapsBg;
         private Image tabMonstersBg;
         private Transform itemListContainer;
         private TextMeshProUGUI selectedItemDetailText;
@@ -60,7 +56,6 @@ namespace DreamDungeon
         private Image rotateBtnImg;
         private Image removeBtnImg;
         private Image pathBtnImg;
-        private Image trapBtnImg;
         private Button undoBtn;
         private Button redoBtn;
         private Button startDungeonBtn;
@@ -72,8 +67,7 @@ namespace DreamDungeon
             RoomManager rooms,
             RoomPlacement placement,
             DungeonGrid dungeonGrid,
-            MonsterPlacementManager monPlace,
-            TrapPlacementManager trpPlace)
+            MonsterPlacementManager monPlace)
         {
             safeAreaRoot = safeRoot;
             editorUI = editor;
@@ -81,11 +75,9 @@ namespace DreamDungeon
             roomPlacement = placement;
             grid = dungeonGrid;
             monsterPlacement = monPlace;
-            trapPlacement = trpPlace;
 
             roomInventory = FindAnyObjectByType<RoomInventoryManager>();
             monsterInventory = FindAnyObjectByType<MonsterInventoryManager>();
-            trapInventory = FindAnyObjectByType<TrapInventoryManager>();
 
             uiAssets = DreamDungeonUIAssetDatabase.Load();
             SelectedGameModeManager.EnsureInstance().ApplyModeToBattleSession();
@@ -453,7 +445,6 @@ namespace DreamDungeon
             tHlg.childForceExpandWidth = true;
 
             tabRoomsBg = CreateTabButton(tabsRow.transform, "TabRooms", "ROOMS", () => SelectTab(BuildToolTabType.Rooms));
-            tabTrapsBg = null;
             tabMonstersBg = CreateTabButton(tabsRow.transform, "TabMonsters", "MONSTERS", () => SelectTab(BuildToolTabType.Monsters));
 
             // Scrollable Item List
@@ -559,7 +550,6 @@ namespace DreamDungeon
             rotateBtnImg = CreateSpriteActionButton(row1.transform, "Btn_Rotate", uiAssets != null ? uiAssets.buttonRotate : null, "ROTATE", () => roomPlacement?.Rotate()).GetComponent<Image>();
             removeBtnImg = CreateSpriteActionButton(row1.transform, "Btn_Remove", uiAssets != null ? uiAssets.buttonRemove : null, "REMOVE", () => roomPlacement?.SelectRemove()).GetComponent<Image>();
             pathBtnImg   = CreateSpriteActionButton(row1.transform, "Btn_Path",   uiAssets != null ? uiAssets.buttonPath   : null, "PATH",   () => roomPlacement?.SelectPath()).GetComponent<Image>();
-            trapBtnImg   = null;
 
             // ROW 2 — History (Undo, Redo) + Main Action (Start Dungeon, Back)
             GameObject row2 = new GameObject("ActionHistoryRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -615,7 +605,6 @@ namespace DreamDungeon
             Color activeCol = new Color(0.46f, 0.24f, 0.78f, 1f);
             Color idleCol = new Color(0.16f, 0.14f, 0.28f, 1f);
             if (tabRoomsBg != null) tabRoomsBg.color = activeTab == BuildToolTabType.Rooms ? activeCol : idleCol;
-            if (tabTrapsBg != null) tabTrapsBg.color = activeTab == BuildToolTabType.Traps ? activeCol : idleCol;
             if (tabMonstersBg != null) tabMonstersBg.color = activeTab == BuildToolTabType.Monsters ? activeCol : idleCol;
         }
 
@@ -630,10 +619,6 @@ namespace DreamDungeon
             if (activeTab == BuildToolTabType.Rooms)
             {
                 BuildRoomsItems();
-            }
-            else if (activeTab == BuildToolTabType.Traps)
-            {
-                BuildTrapsItems();
             }
             else
             {
@@ -653,7 +638,7 @@ namespace DreamDungeon
             int idx = 0;
             foreach (RoomData room in allRooms)
             {
-                if (room == null || room.roomType == DungeonRoomType.Entrance || room.roomType == DungeonRoomType.DungeonCore || room.roomType == DungeonRoomType.Path || room.roomType == DungeonRoomType.TrapRoom)
+                if (room == null || room.roomType == DungeonRoomType.Entrance || room.roomType == DungeonRoomType.DungeonCore || room.roomType == DungeonRoomType.Path)
                     continue;
 
                 bool unlocked = DungeonUnlockManager.Instance == null || DungeonUnlockManager.Instance.IsRoomUnlocked(room.roomId, currentLevel);
@@ -690,40 +675,6 @@ namespace DreamDungeon
                     }
                 });
                 idx++;
-            }
-        }
-
-        private void BuildTrapsItems()
-        {
-            TrapDatabase db = roomManager != null ? roomManager.Traps : null;
-            if (db == null || db.AllTraps == null) return;
-
-            foreach (TrapData trap in db.AllTraps)
-            {
-                if (trap == null) continue;
-                int avail = trapInventory != null ? trapInventory.GetAvailable(trap.trapId) : 0;
-                bool unlocked = avail > 0;
-                Sprite icon = trap.icon != null ? trap.icon : (uiAssets != null ? uiAssets.GetTrapFallbackIcon() : null);
-                string costLine = unlocked ? $"Owned Avail: {avail}  •  DMG {trap.damage}" : $"Buy in Shop ({trap.goldCost}G)";
-                bool isSelected = string.Equals(selectedItemId, trap.trapId, StringComparison.OrdinalIgnoreCase);
-
-                TrapData captured = trap;
-                CreateItemSlot(icon, trap.trapName, costLine, unlocked, isSelected, () =>
-                {
-                    selectedItemId = captured.trapId;
-                    if (unlocked && trapPlacement != null)
-                    {
-                        trapPlacement.SelectTrap(captured.trapId);
-                        if (selectedItemDetailText != null)
-                            selectedItemDetailText.text = $"{captured.trapName} (DMG {captured.damage})\nTap a Trap Room on the Grid to place.";
-                    }
-                    else
-                    {
-                        SetStatus($"No available {captured.trapName}. Opening Trap Shop...");
-                        editorUI?.OpenTrapShopPanel();
-                    }
-                    RebuildBuildToolsList();
-                });
             }
         }
 
@@ -893,7 +844,6 @@ namespace DreamDungeon
             if (removeBtnImg != null) removeBtnImg.color = tool == DungeonBuildTool.Remove ? sel : norm;
             if (pathBtnImg != null) pathBtnImg.color = tool == DungeonBuildTool.Path ? sel : norm;
             if (rotateBtnImg != null) rotateBtnImg.color = norm;
-            if (trapBtnImg != null) trapBtnImg.color = (trapPlacement != null && trapPlacement.HasPendingPlacement) ? sel : norm;
         }
 
         private void OnGoldChanged(int _) => RefreshAll();
@@ -971,9 +921,6 @@ namespace DreamDungeon
             {
                 case BuildToolTabType.Rooms:
                     editorUI?.OpenRoomShopPanel();
-                    break;
-                case BuildToolTabType.Traps:
-                    editorUI?.OpenTrapShopPanel();
                     break;
                 case BuildToolTabType.Monsters:
                     editorUI?.OpenMonsterShopPanel();

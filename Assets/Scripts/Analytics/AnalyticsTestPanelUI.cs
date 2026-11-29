@@ -161,7 +161,7 @@ namespace DreamDungeon
                 new Color(0.18f, 0.32f, 0.52f, 1f), OnClickTestDungeonCreated);
 
             AddTestEventButton(panelRoot.transform, "BtnTestRaidStarted",
-                "2. Test Raid Started  (lvl=3, monsters=8, traps=4)",
+                "2. Test Raid Started  (lvl=3, monsters=8)",
                 new Color(0.26f, 0.28f, 0.54f, 1f), OnClickTestRaidStarted);
 
             AddTestEventButton(panelRoot.transform, "BtnTestRaidCompleted",
@@ -237,7 +237,6 @@ namespace DreamDungeon
             AnalyticsManager.EnsureInstance().TrackRaidStarted(
                 dungeonLevel: 3,
                 monsterCount: 8,
-                trapCount: 4,
                 source: AnalyticsEventSource.TestPanel);
         }
 

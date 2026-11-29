@@ -288,7 +288,6 @@ namespace DreamDungeon.Editor
             db.buttonRemove       = LoadSprite($"{UiAssetsRoot}/Buttons/Button_Remove.png");
             db.buttonRotate       = LoadSprite($"{UiAssetsRoot}/Buttons/Button_Rotate.png");
             db.buttonPath         = LoadSprite($"{UiAssetsRoot}/Buttons/Button_Path.png");
-            db.buttonTrap         = LoadSprite($"{UiAssetsRoot}/Buttons/Button_Trap.png");
             db.buttonUndo         = LoadSprite($"{UiAssetsRoot}/Buttons/Button_Undo.png");
             db.buttonRedo         = LoadSprite($"{UiAssetsRoot}/Buttons/Button_Redo.png");
 
@@ -321,7 +320,6 @@ namespace DreamDungeon.Editor
             db.iconRoomObsidian = FindSub(roomIcons, "RoomTile_Obsidian");
 
             var monIcons = LoadSubSprites($"{UiAssetsRoot}/Icons/Icon_Monsters_Set.png");
-            db.iconSpikeTrap = FindSub(monIcons, "Icon_SpikeTrap");
             db.iconGoblin    = FindSub(monIcons, "Icon_Goblin");
             db.iconSlime     = FindSub(monIcons, "Icon_Slime");
             db.iconSpider    = FindSub(monIcons, "Icon_Spider");

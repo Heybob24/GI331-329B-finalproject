@@ -81,7 +81,6 @@ namespace DreamDungeon
             }
 
             FindAnyObjectByType<MonsterPlacementManager>()?.CancelPlacement(false);
-            FindAnyObjectByType<TrapPlacementManager>()?.CancelPlacement(false);
             selectedBossId = id;
             movingInstanceId = null;
             roomPlacement?.SetExternalUnitPlacementActive(true);
@@ -97,7 +96,6 @@ namespace DreamDungeon
                 return;
             }
             FindAnyObjectByType<MonsterPlacementManager>()?.CancelPlacement(false);
-            FindAnyObjectByType<TrapPlacementManager>()?.CancelPlacement(false);
             selectedBossId = null;
             movingInstanceId = id;
             roomPlacement?.SetExternalUnitPlacementActive(true);
