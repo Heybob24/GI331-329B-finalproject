@@ -7,6 +7,9 @@ namespace DreamDungeon
     [SelectionBase]
     public sealed class BossBattleActor : MonoBehaviour, ICombatTarget
     {
+        public const float BossRoomStatBonusPerUpgrade = 0.05f;
+        public const int BossRoomMaxBonusLevel = 5;
+
         [SerializeField] private BossData definition;
         [SerializeField] private int level = 1;
 
@@ -15,6 +18,8 @@ namespace DreamDungeon
         private int maxHP;
         private int attackStat;
         private int defenseStat;
+        private int hostRoomLevel = 1;
+        private float appliedRoomBonusRate = 0f;
         private float attackRange;
         private float attackSpeed;
         private float attackCooldown;
@@ -42,6 +47,9 @@ namespace DreamDungeon
         public BossData Definition => definition;
         public int Level => level;
         public string InstanceId => instanceId;
+        public int HostRoomLevel => hostRoomLevel;
+        public float AppliedRoomBonusRate => appliedRoomBonusRate;
+        public int BaseAttackStat => attackStat;
         public float AttackRange => attackRange;
         public int CurrentAttack => Mathf.RoundToInt(attackStat * (phaseController != null ? phaseController.AttackMultiplier : 1.0f));
         public BossPhaseController PhaseController => phaseController;
@@ -50,14 +58,40 @@ namespace DreamDungeon
         public event Action<BossBattleActor> Died;
         public event Action<BossBattleActor, int, int> HealthChanged; // actor, currentHP, maxHP
 
-        public void Initialize(BossData data, int bossLevel, string instId, Sprite whiteSprite)
+        /// <summary>
+        /// Returns the HP and Attack bonus rate granted by a Boss Room's upgrade level.
+        /// Lv1: 0%, Lv2: +5%, Lv3: +10%, Lv4: +15%, Lv5: +20%.
+        /// </summary>
+        public static float GetBossRoomStatBonusRate(int roomLevel)
+        {
+            int steps = Mathf.Clamp(roomLevel - 1, 0, BossRoomMaxBonusLevel - 1);
+            return steps * BossRoomStatBonusPerUpgrade;
+        }
+
+        public static int ComputeEffectiveMaxHP(BossData data, int hostBossRoomLevel)
+        {
+            int baseHp = data != null ? data.maxHP : 1500;
+            float bonusRate = GetBossRoomStatBonusRate(hostBossRoomLevel);
+            return Mathf.Max(1, Mathf.RoundToInt(baseHp * (1f + bonusRate)));
+        }
+
+        public static int ComputeEffectiveAttack(BossData data, int hostBossRoomLevel)
+        {
+            int baseAtk = data != null ? data.attack : 60;
+            float bonusRate = GetBossRoomStatBonusRate(hostBossRoomLevel);
+            return Mathf.Max(1, Mathf.RoundToInt(baseAtk * (1f + bonusRate)));
+        }
+
+        public void Initialize(BossData data, int bossLevel, string instId, Sprite whiteSprite, int hostBossRoomLevel = 1)
         {
             definition = data;
             level = Mathf.Max(1, bossLevel);
             instanceId = instId;
+            hostRoomLevel = Mathf.Max(1, hostBossRoomLevel);
+            appliedRoomBonusRate = GetBossRoomStatBonusRate(hostRoomLevel);
 
-            maxHP = currentHP = data != null ? data.maxHP : 1500;
-            attackStat = data != null ? data.attack : 60;
+            maxHP = currentHP = ComputeEffectiveMaxHP(data, hostRoomLevel);
+            attackStat = ComputeEffectiveAttack(data, hostRoomLevel);
             defenseStat = data != null ? data.defense : 25;
             attackRange = data != null ? Mathf.Max(0.1f, data.attackRange) : 2.5f;
             attackSpeed = data != null ? Mathf.Max(0.01f, data.attackSpeed) : 1f;
@@ -101,6 +135,12 @@ namespace DreamDungeon
                     spriteRenderer.sprite = whiteSprite;
                 }
                 originalColor = data != null ? data.bossColor : new Color(0.85f, 0.2f, 0.2f);
+            }
+
+            // Apply equipped cosmetic skin visual ONLY (never modifies HP/ATK/DEF/Speed)
+            if (data != null && CrystalShopManager.TryApplyEquippedSkinVisual(data.bossId, spriteRenderer, out Color skinTint))
+            {
+                originalColor = skinTint;
             }
 
             spriteRenderer.color = originalColor;

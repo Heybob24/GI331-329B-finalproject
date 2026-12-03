@@ -405,6 +405,7 @@ namespace DreamDungeon
                         questObj.AddComponent<QuestManager>();
                     }
                 }
+                QuestManager.Instance?.RefreshSceneEventSubscriptions();
                 if (AchievementManager.Instance == null)
                 {
                     AchievementManager existingAch = FindAnyObjectByType<AchievementManager>();
@@ -414,6 +415,7 @@ namespace DreamDungeon
                         achObj.AddComponent<AchievementManager>();
                     }
                 }
+                AchievementManager.Instance?.RefreshSceneEventSubscriptions();
                 if (builderObj.GetComponent<DifficultyManager>() == null) builderObj.AddComponent<DifficultyManager>();
                 if (builderObj.GetComponent<WorldMapManager>() == null) builderObj.AddComponent<WorldMapManager>();
                 if (builderObj.GetComponent<CampaignManager>() == null) builderObj.AddComponent<CampaignManager>();

@@ -6,7 +6,6 @@ namespace DreamDungeon
         DungeonCore = 1,
         MonsterRoom = 2,
         TreasureRoom = 3,
-        MagicRoom = 5,
         BossRoom = 6,
         Path = 7
     }
@@ -18,7 +17,6 @@ namespace DreamDungeon
         DungeonCore = 2,
         MonsterRoom = 3,
         TreasureRoom = 4,
-        MagicRoom = 6,
         BossRoom = 7,
         Path = 8
     }

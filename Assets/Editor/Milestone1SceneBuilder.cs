@@ -569,7 +569,6 @@ public static class Milestone1SceneBuilder
             ("dungeon-core", "dungeon_core", "Dungeon Core", "The protected heart of the dungeon.", 1, 1, 0, 1, 1, 0, 0, 1, DungeonRoomType.DungeonCore),
             ("monster-room", "monster_room", "Monster Room", "A room for defending monsters.", 1, 1, 200, 1, 5, 100, 0, 10, DungeonRoomType.MonsterRoom),
             ("treasure-room", "treasure_room", "Treasure Room", "A room for storing treasure.", 1, 1, 150, 1, 5, 75, 0, 100, DungeonRoomType.TreasureRoom),
-            ("magic-room", "magic_room", "Magic Room", "A chamber for magical research.", 2, 2, 400, 1, 5, 200, 0, 20, DungeonRoomType.MagicRoom),
             ("boss-room", "boss_room", "Boss Room", "A chamber for the dungeon boss.", 2, 2, 1000, 5, 5, 500, 0, 1, DungeonRoomType.BossRoom),
             ("path", "path", "Path", "Walkable dungeon path tile.", 1, 1, 0, 1, 1, 0, 0, 0, DungeonRoomType.Path)
         };

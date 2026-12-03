@@ -7,6 +7,9 @@ namespace DreamDungeon
     [SelectionBase]
     public sealed class MonsterBattleActor : MonoBehaviour, ICombatTarget
     {
+        public const float MonsterRoomStatBonusPerUpgrade = 0.05f;
+        public const int MonsterRoomMaxBonusLevel = 5;
+
         [SerializeField] private MonsterData definition;
         [SerializeField] private int level = 1;
 
@@ -15,6 +18,8 @@ namespace DreamDungeon
         private int maxHP;
         private int attackStat;
         private int defenseStat;
+        private int hostRoomLevel = 1;
+        private float appliedRoomBonusRate = 0f;
         private float attackRange;
         private float attackSpeed;
         private float attackCooldown;
@@ -31,7 +36,10 @@ namespace DreamDungeon
         public string Name => definition != null ? definition.monsterName : "Monster";
         public int CurrentHP => currentHP;
         public int MaxHP => maxHP;
+        public int AttackStat => attackStat;
         public int Defense => defenseStat;
+        public int HostRoomLevel => hostRoomLevel;
+        public float AppliedRoomBonusRate => appliedRoomBonusRate;
         public bool IsAlive => currentHP > 0;
         public Vector3 Position => transform.position;
         public Transform Transform => transform;
@@ -44,14 +52,46 @@ namespace DreamDungeon
 
         public event Action<MonsterBattleActor> Died;
 
-        public void Initialize(MonsterData data, int monsterLevel, string instId, Sprite whiteSprite)
+        /// <summary>
+        /// Returns the HP and Attack bonus rate granted by a Monster Room's upgrade level.
+        /// Lv1: 0%, Lv2: +5%, Lv3: +10%, Lv4: +15%, Lv5: +20%.
+        /// </summary>
+        public static float GetMonsterRoomStatBonusRate(int roomLevel)
+        {
+            int steps = Mathf.Clamp(roomLevel - 1, 0, MonsterRoomMaxBonusLevel - 1);
+            return steps * MonsterRoomStatBonusPerUpgrade;
+        }
+
+        /// <summary>
+        /// Computes effective MaxHP without mutating MonsterData base stats.
+        /// </summary>
+        public static int ComputeEffectiveMaxHP(MonsterData data, int monsterLevel, int hostMonsterRoomLevel)
+        {
+            int baseHp = data != null ? data.MaxHPAtLevel(Mathf.Max(1, monsterLevel)) : 135;
+            float bonusRate = GetMonsterRoomStatBonusRate(hostMonsterRoomLevel);
+            return Mathf.Max(1, Mathf.RoundToInt(baseHp * (1f + bonusRate)));
+        }
+
+        /// <summary>
+        /// Computes effective Attack without mutating MonsterData base stats.
+        /// </summary>
+        public static int ComputeEffectiveAttack(MonsterData data, int monsterLevel, int hostMonsterRoomLevel)
+        {
+            int baseAtk = data != null ? data.AttackAtLevel(Mathf.Max(1, monsterLevel)) : 20;
+            float bonusRate = GetMonsterRoomStatBonusRate(hostMonsterRoomLevel);
+            return Mathf.Max(1, Mathf.RoundToInt(baseAtk * (1f + bonusRate)));
+        }
+
+        public void Initialize(MonsterData data, int monsterLevel, string instId, Sprite whiteSprite, int hostMonsterRoomLevel = 1)
         {
             definition = data;
             level = Mathf.Max(1, monsterLevel);
             instanceId = instId;
+            hostRoomLevel = Mathf.Max(1, hostMonsterRoomLevel);
+            appliedRoomBonusRate = GetMonsterRoomStatBonusRate(hostRoomLevel);
 
-            maxHP = currentHP = data != null ? data.MaxHPAtLevel(level) : 135;
-            attackStat = data != null ? data.AttackAtLevel(level) : 20;
+            maxHP = currentHP = ComputeEffectiveMaxHP(data, level, hostRoomLevel);
+            attackStat = ComputeEffectiveAttack(data, level, hostRoomLevel);
             defenseStat = data != null ? data.DefenseAtLevel(level) : 5;
             attackRange = data != null ? Mathf.Max(1.65f, data.attackRange) : 1.65f;
             attackSpeed = data != null ? Mathf.Max(0.01f, data.attackSpeed * 1.15f) : 1.15f;
@@ -80,6 +120,12 @@ namespace DreamDungeon
                     spriteRenderer.sprite = whiteSprite;
                 }
                 originalColor = new Color(0.42f, 0.85f, 0.42f);
+            }
+
+            // Apply equipped cosmetic skin visual ONLY (never modifies HP/ATK/DEF/Speed)
+            if (data != null && CrystalShopManager.TryApplyEquippedSkinVisual(data.monsterId, spriteRenderer, out Color skinTint))
+            {
+                originalColor = skinTint;
             }
 
             spriteRenderer.color = originalColor;

@@ -239,10 +239,6 @@ namespace DreamDungeon
             RoomPlaced?.Invoke(instance);
             AudioManager.Instance?.PlaySFX(AudioId.Build_Room_Place);
             HapticManager.TriggerMedium();
-            if (data != null && data.roomType == DungeonRoomType.MagicRoom)
-            {
-                AudioManager.Instance?.PlayAmbience(AudioId.Ambience_Magic_Portal, 0.8f);
-            }
 
             int currentDungeonLevel = DungeonProgressionManager.Instance != null
                 ? DungeonProgressionManager.Instance.CurrentLevel
@@ -255,6 +251,7 @@ namespace DreamDungeon
                 $"room:{instance.instanceId}");
 
             error = $"Placed {data.roomName}.";
+            TriggerAutoSaveAfterEdit();
             return true;
         }
 
@@ -278,6 +275,7 @@ namespace DreamDungeon
             AudioManager.Instance?.PlaySFX(AudioId.Build_Path_Place);
             HapticManager.TriggerLight();
             error = "Path tile placed. No Gold or room inventory used.";
+            TriggerAutoSaveAfterEdit();
             return true;
         }
 
@@ -304,6 +302,7 @@ namespace DreamDungeon
             RefreshLayout();
             AudioManager.Instance?.PlaySFX(AudioId.Build_Room_Place);
             error = "Room moved.";
+            TriggerAutoSaveAfterEdit();
             return true;
         }
 
@@ -330,6 +329,7 @@ namespace DreamDungeon
             RefreshLayout();
             AudioManager.Instance?.PlaySFX(AudioId.Build_Rotate);
             error = "Room rotated 90 degrees.";
+            TriggerAutoSaveAfterEdit();
             return true;
         }
 
@@ -352,6 +352,7 @@ namespace DreamDungeon
             RefreshLayout();
             AudioManager.Instance?.PlaySFX(AudioId.Build_Remove);
             error = "Room removed.";
+            TriggerAutoSaveAfterEdit();
             return true;
         }
 
@@ -378,14 +379,14 @@ namespace DreamDungeon
             if (!monsterInventoryManager.CanPlace(instance.monsterId, out error)) return false;
             if (CountMonstersInRoom(room.instanceId) >= Mathf.Max(1, capacity)) { error = "This Monster Room is full."; return false; }
             if (HasMonsterAt(room.instanceId, instance.localPosition, null)) { error = "Another monster already occupies that position."; return false; }
-            SaveUndoPoint(); layout.monsters.Add(instance); RefreshLayout(); MonsterPlaced?.Invoke(instance); HapticManager.TriggerMedium(); error = string.Empty; return true;
+            SaveUndoPoint(); layout.monsters.Add(instance); RefreshLayout(); MonsterPlaced?.Invoke(instance); HapticManager.TriggerMedium(); TriggerAutoSaveAfterEdit(); error = string.Empty; return true;
         }
 
         public bool TryRemoveMonster(string instanceId, out string error)
         {
             MonsterInstanceData instance = FindMonster(instanceId);
             if (instance == null) { error = "Placed monster was not found."; return false; }
-            SaveUndoPoint(); layout.monsters.Remove(instance); RefreshLayout(); error = string.Empty; return true;
+            SaveUndoPoint(); layout.monsters.Remove(instance); RefreshLayout(); TriggerAutoSaveAfterEdit(); error = string.Empty; return true;
         }
 
         public bool TryMoveMonster(string instanceId, string roomInstanceId, Vector2 localPosition, int capacity, out string error)
@@ -398,7 +399,7 @@ namespace DreamDungeon
             int count = CountMonstersInRoom(roomInstanceId);
             if (instance.roomInstanceId != roomInstanceId && count >= Mathf.Max(1, capacity)) { error = "This Monster Room is full."; return false; }
             if (HasMonsterAt(roomInstanceId, localPosition, instanceId)) { error = "Another monster already occupies that position."; return false; }
-            SaveUndoPoint(); instance.roomInstanceId = roomInstanceId; instance.localPosition = localPosition; RefreshLayout(); error = string.Empty; return true;
+            SaveUndoPoint(); instance.roomInstanceId = roomInstanceId; instance.localPosition = localPosition; RefreshLayout(); TriggerAutoSaveAfterEdit(); error = string.Empty; return true;
         }
 
         public bool TrySetMonsterLevel(string instanceId, int level, int maxLevel, out string error)
@@ -466,6 +467,7 @@ namespace DreamDungeon
             RefreshLayout();
             BossPlaced?.Invoke(instance);
             HapticManager.TriggerMedium();
+            TriggerAutoSaveAfterEdit();
             error = string.Empty;
             return true;
         }
@@ -477,6 +479,7 @@ namespace DreamDungeon
             SaveUndoPoint();
             layout.bosses.Remove(instance);
             RefreshLayout();
+            TriggerAutoSaveAfterEdit();
             error = string.Empty;
             return true;
         }
@@ -493,8 +496,14 @@ namespace DreamDungeon
             instance.roomInstanceId = roomInstanceId;
             instance.localPosition = localPosition;
             RefreshLayout();
+            TriggerAutoSaveAfterEdit();
             error = string.Empty;
             return true;
+        }
+
+        private static void TriggerAutoSaveAfterEdit()
+        {
+            SaveManager.Instance?.SaveGame();
         }
 
         public MonsterInstanceData FindMonster(string id) => FindByInstanceId(layout?.monsters, id);

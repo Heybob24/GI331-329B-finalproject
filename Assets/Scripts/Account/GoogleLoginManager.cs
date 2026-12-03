@@ -19,7 +19,7 @@ namespace DreamDungeon
 
         [Header("Android Google Sign-In Configuration (Fill in Unity Inspector / Dashboard)")]
         [Tooltip("Web Client ID from Google Cloud Console (OAuth 2.0) — do NOT hardcode secrets in source control.")]
-        [SerializeField] private string googleWebClientId = "401921726373-m80d0cng97nhqronnommou1udsvin58h.apps.googleusercontent.com";
+        [SerializeField] private string googleWebClientId = "401921726373-b0t5sbe3b1mt8lo3mtknnkc0mg526g6e.apps.googleusercontent.com";
         public string GoogleWebClientId => googleWebClientId;
         public bool IsConfigured => !string.IsNullOrWhiteSpace(googleWebClientId);
 

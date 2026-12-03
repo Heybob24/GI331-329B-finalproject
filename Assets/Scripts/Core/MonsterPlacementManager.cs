@@ -22,8 +22,9 @@ namespace DreamDungeon
         private bool subscribed;
         private void OnEnable() => Subscribe();
         private void Start() { Subscribe(); RefreshVisuals(); }
-        private void Subscribe() { if (subscribed || grid == null || roomManager == null) return; grid.CellSelected += OnCellSelected; roomManager.LayoutChanged += RefreshVisuals; subscribed = true; }
-        private void OnDisable() { if (!subscribed) return; grid.CellSelected -= OnCellSelected; roomManager.LayoutChanged -= RefreshVisuals; subscribed = false; }
+        private void Subscribe() { if (subscribed || grid == null || roomManager == null) return; grid.CellSelected += OnCellSelected; roomManager.LayoutChanged += RefreshVisuals; if (CrystalShopManager.Instance != null) CrystalShopManager.Instance.OnEquippedSkinChanged += HandleEquippedSkinChanged; subscribed = true; }
+        private void OnDisable() { if (!subscribed) return; grid.CellSelected -= OnCellSelected; roomManager.LayoutChanged -= RefreshVisuals; if (CrystalShopManager.Instance != null) CrystalShopManager.Instance.OnEquippedSkinChanged -= HandleEquippedSkinChanged; subscribed = false; }
+        private void HandleEquippedSkinChanged(string _, string __) => RefreshVisuals();
         private void OnDestroy() { ClearVisuals(); }
         public bool SelectMonster(string id)
         {
@@ -133,11 +134,13 @@ namespace DreamDungeon
                 {
                     if (data.icon != null && spriteRenderer.sprite == null) spriteRenderer.sprite = data.icon;
                     spriteRenderer.color = Color.white;
+                    CrystalShopManager.TryApplyEquippedSkinVisual(unit.monsterId, spriteRenderer, out _);
                     spriteRenderer.sortingOrder = 5;
                 }
                 else if (visual.GetComponentInChildren<Renderer>() is Renderer renderer)
                 {
                     renderer.material.color = data.rarity switch { MonsterRarity.Common => new Color(.35f, .8f, .42f), MonsterRarity.Rare => new Color(.3f, .55f, .95f), MonsterRarity.Epic => new Color(.7f, .35f, .9f), _ => new Color(1f, .65f, .18f) };
+                    CrystalShopManager.TryApplyEquippedSkinVisual(unit.monsterId, renderer);
                 }
                 visuals.Add(visual);
             }

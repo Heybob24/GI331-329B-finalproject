@@ -75,6 +75,7 @@ namespace DreamDungeon
         public const string PermanentQuestSaveKey = "DreamDungeon_QuestData";
         private const string PermanentCampaignSaveKey = "DreamDungeon_CampaignData";
         private const string PermanentEndlessChallengeSaveKey = "DreamDungeon_EndlessChallengeData";
+        public const string PermanentCrystalShopSaveKey = "DreamDungeon_CrystalShopState";
 
         public static string GetScopedKey(string baseKey) => ScopedKey(baseKey);
 
@@ -123,6 +124,50 @@ namespace DreamDungeon
             }
         }
 
+        /// <summary>
+        /// Persists Gold/Soul deltas directly into the active mode save when CurrencyManager
+        /// is not present in the current scene (e.g. ShopScene).
+        /// </summary>
+        public static bool AddCurrencyToActiveModeSave(int goldDelta, int soulDelta)
+        {
+            try
+            {
+                SelectedGameMode mode = ActiveSaveMode;
+                if (!TryPeekModeSave(mode, out DungeonSaveData data) || data == null)
+                {
+                    data = new DungeonSaveData();
+                }
+
+                long nextGold = Math.Max(0L, Math.Min((long)int.MaxValue, (long)data.gold + goldDelta));
+                long nextSoul = Math.Max(0L, Math.Min((long)int.MaxValue, (long)data.soul + soulDelta));
+                data.gold = (int)nextGold;
+                data.soul = (int)nextSoul;
+                data.saveTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+                string json = JsonUtility.ToJson(data, false);
+                PlayerPrefs.SetString(GetModeSaveKey(mode), json);
+                PlayerPrefs.Save();
+
+                if (PlayerDatabaseManager.Instance?.CurrentData != null)
+                {
+                    var model = PlayerDatabaseManager.Instance.CurrentData;
+                    model.SetModeSaveSlot(mode, data.saveTimestamp, json);
+                    if (mode == SelectedGameMode.Campaign && model.currencyData != null)
+                    {
+                        model.currencyData.gold = data.gold;
+                        model.currencyData.soul = data.soul;
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SaveManager] Failed to add currency to active mode save: {ex.Message}");
+                return false;
+            }
+        }
+
         private static string ScopedKey(string baseKey)
         {
             string pid = AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn
@@ -137,7 +182,29 @@ namespace DreamDungeon
         private bool isSaving;
         private int loadDepth;
         private bool hasCompletedInitialLoad;
+        private float lastBackgroundSaveRealtime = -10f;
+        private RoomInventoryManager cachedRoomInventory;
+        private MonsterInventoryManager cachedMonsterInventory;
         private bool IsLoading => loadDepth > 0;
+        public bool IsBusyLoading => IsLoading;
+
+        private RoomInventoryManager GetRoomInventory()
+        {
+            if (cachedRoomInventory == null)
+            {
+                cachedRoomInventory = FindAnyObjectByType<RoomInventoryManager>();
+            }
+            return cachedRoomInventory;
+        }
+
+        private MonsterInventoryManager GetMonsterInventory()
+        {
+            if (cachedMonsterInventory == null)
+            {
+                cachedMonsterInventory = FindAnyObjectByType<MonsterInventoryManager>();
+            }
+            return cachedMonsterInventory;
+        }
 
         private void Awake()
         {
@@ -165,6 +232,32 @@ namespace DreamDungeon
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                SaveOnBackground();
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            SaveOnBackground();
+        }
+
+        /// <summary>
+        /// Saves active mode & permanent data when the app enters background or exits,
+        /// strictly respecting loadDepth, re-entrancy, and debounce guards so Cloud Save is not spammed.
+        /// </summary>
+        public void SaveOnBackground()
+        {
+            if (isSaving || IsLoading || !hasCompletedInitialLoad) return;
+            float now = Time.realtimeSinceStartup;
+            if (now - lastBackgroundSaveRealtime < 0.5f) return;
+            lastBackgroundSaveRealtime = now;
+            SaveGame();
         }
 
         private void Start()
@@ -379,6 +472,10 @@ namespace DreamDungeon
                     var ecState = EndlessChallengeManager.Instance.ExportSaveState();
                     PlayerPrefs.SetString(ScopedKey(PermanentEndlessChallengeSaveKey), JsonUtility.ToJson(ecState, false));
                 }
+                if (CrystalShopManager.Instance != null)
+                {
+                    CrystalShopManager.Instance.SaveStateToLocal();
+                }
                 PlayerPrefs.Save();
             }
             catch (Exception ex)
@@ -449,6 +546,11 @@ namespace DreamDungeon
                         }
                     }
                 }
+                if (CrystalShopManager.Instance != null && PlayerPrefs.HasKey(ScopedKey(PermanentCrystalShopSaveKey)))
+                {
+                    CrystalShopManager.Instance.LoadStateFromLocal();
+                    loadedAny = true;
+                }
             }
             catch (Exception ex)
             {
@@ -503,9 +605,9 @@ namespace DreamDungeon
                 saveData.dungeonLayoutJson = RoomManager.Instance.LayoutToJson();
             }
 
-            var roomInv = FindAnyObjectByType<RoomInventoryManager>();
+            var roomInv = GetRoomInventory();
             if (roomInv != null) saveData.roomInventoryJson = roomInv.ToJson();
-            var monsterInv = FindAnyObjectByType<MonsterInventoryManager>();
+            var monsterInv = GetMonsterInventory();
             if (monsterInv != null) saveData.monsterInventoryJson = monsterInv.ToJson();
 
             return saveData;
@@ -554,11 +656,11 @@ namespace DreamDungeon
 
                 if (!string.IsNullOrEmpty(saveData.roomInventoryJson))
                 {
-                    FindAnyObjectByType<RoomInventoryManager>()?.LoadFromJson(saveData.roomInventoryJson, out _);
+                    GetRoomInventory()?.LoadFromJson(saveData.roomInventoryJson, out _);
                 }
                 if (!string.IsNullOrEmpty(saveData.monsterInventoryJson))
                 {
-                    FindAnyObjectByType<MonsterInventoryManager>()?.LoadFromJson(saveData.monsterInventoryJson, out _);
+                    GetMonsterInventory()?.LoadFromJson(saveData.monsterInventoryJson, out _);
                 }
             }
             finally
@@ -598,6 +700,11 @@ namespace DreamDungeon
                 {
                     saveData.endlessChallengeSaveState = EndlessChallengeManager.Instance.ExportSaveState();
                     PlayerPrefs.SetString(ScopedKey(PermanentEndlessChallengeSaveKey), JsonUtility.ToJson(saveData.endlessChallengeSaveState, false));
+                }
+
+                if (CrystalShopManager.Instance != null)
+                {
+                    CrystalShopManager.Instance.SaveStateToLocal();
                 }
 
                 string json = JsonUtility.ToJson(saveData, false);

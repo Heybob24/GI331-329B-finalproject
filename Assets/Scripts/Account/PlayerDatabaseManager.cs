@@ -549,6 +549,19 @@ namespace DreamDungeon
             {
                 model.progressionData.endlessChallengeSaveJson = JsonUtility.ToJson(EndlessChallengeManager.Instance.ExportSaveState(), false);
             }
+
+            if (CrystalShopManager.Instance != null)
+            {
+                CrystalShopManager.Instance.SyncStateToCloudModel(model);
+            }
+            else
+            {
+                string localShopKey = SaveManager.GetScopedKey(SaveManager.PermanentCrystalShopSaveKey);
+                if (PlayerPrefs.HasKey(localShopKey))
+                {
+                    MergeCrystalShopStateIntoModel(model, PlayerPrefs.GetString(localShopKey, string.Empty));
+                }
+            }
         }
 
         public void ApplyModelToActiveGameSystems(PlayerDataModel model)
@@ -688,6 +701,77 @@ namespace DreamDungeon
             {
                 var ecState = JsonUtility.FromJson<EndlessChallengeSaveState>(model.progressionData.endlessChallengeSaveJson);
                 if (ecState != null) EndlessChallengeManager.Instance.ImportSaveState(ecState);
+            }
+
+            if (!string.IsNullOrWhiteSpace(model.progressionData?.crystalShopStateJson))
+            {
+                CrystalShopManager shopMgr = CrystalShopManager.Instance ?? FindAnyObjectByType<CrystalShopManager>();
+                if (shopMgr != null)
+                {
+                    shopMgr.LoadStateFromCloudModel(model);
+                }
+                else
+                {
+                    MergeCloudCrystalShopStateIntoLocalPrefs(model.progressionData.crystalShopStateJson);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Safely merges incoming CrystalShopSaveState JSON into a PlayerDataModel using union for
+        /// owned skins, logical OR for starterPackPurchased, and max for booster UTC expiry timestamps.
+        /// </summary>
+        public static void MergeCrystalShopStateIntoModel(PlayerDataModel targetModel, string incomingCrystalShopStateJson)
+        {
+            if (targetModel == null || string.IsNullOrWhiteSpace(incomingCrystalShopStateJson)) return;
+            if (targetModel.progressionData == null) targetModel.progressionData = new ProgressionDataRecord();
+
+            try
+            {
+                var incoming = JsonUtility.FromJson<CrystalShopSaveState>(incomingCrystalShopStateJson);
+                if (incoming == null) return;
+
+                CrystalShopSaveState existing = null;
+                if (!string.IsNullOrWhiteSpace(targetModel.progressionData.crystalShopStateJson))
+                {
+                    existing = JsonUtility.FromJson<CrystalShopSaveState>(targetModel.progressionData.crystalShopStateJson);
+                }
+
+                CrystalShopSaveState merged = CrystalShopManager.MergeSaveStates(existing, incoming);
+                targetModel.progressionData.crystalShopStateJson = JsonUtility.ToJson(merged, false);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[PlayerDatabaseManager] Failed to merge crystalShopStateJson: {ex.Message}");
+            }
+        }
+
+        private static void MergeCloudCrystalShopStateIntoLocalPrefs(string cloudJson)
+        {
+            if (string.IsNullOrWhiteSpace(cloudJson)) return;
+            try
+            {
+                var cloudState = JsonUtility.FromJson<CrystalShopSaveState>(cloudJson);
+                if (cloudState == null) return;
+
+                string localKey = SaveManager.GetScopedKey(SaveManager.PermanentCrystalShopSaveKey);
+                CrystalShopSaveState localState = null;
+                if (PlayerPrefs.HasKey(localKey))
+                {
+                    string localJson = PlayerPrefs.GetString(localKey, string.Empty);
+                    if (!string.IsNullOrWhiteSpace(localJson))
+                    {
+                        localState = JsonUtility.FromJson<CrystalShopSaveState>(localJson);
+                    }
+                }
+
+                CrystalShopSaveState merged = CrystalShopManager.MergeSaveStates(localState, cloudState);
+                PlayerPrefs.SetString(localKey, JsonUtility.ToJson(merged, false));
+                PlayerPrefs.Save();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[PlayerDatabaseManager] Failed to merge cloud shop state into local prefs: {ex.Message}");
             }
         }
 

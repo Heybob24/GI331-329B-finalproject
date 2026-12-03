@@ -64,6 +64,7 @@ namespace DreamDungeon
         public string questSaveJson = string.Empty;
         public string achievementSaveJson = string.Empty;
         public string endlessChallengeSaveJson = string.Empty;
+        public string crystalShopStateJson = string.Empty;
     }
 
     [Serializable]

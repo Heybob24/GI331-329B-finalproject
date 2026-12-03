@@ -116,10 +116,15 @@ namespace DreamDungeon
                 DungeonProgressionManager.Instance.OnLevelUp -= OnProgressionLevelChanged;
                 DungeonProgressionManager.Instance.OnExpChanged -= OnProgressionExpChanged;
             }
+            if (CrystalShopManager.Instance != null)
+            {
+                CrystalShopManager.Instance.OnEquippedSkinChanged -= OnEquippedSkinChanged;
+            }
         }
 
         private void OnProgressionLevelChanged(int _) => RefreshAll();
         private void OnProgressionExpChanged(int _, int __) => RefreshInfoPanel();
+        private void OnEquippedSkinChanged(string _, string __) => RebuildBuildToolsList();
 
         private void SubscribeEvents()
         {
@@ -151,6 +156,11 @@ namespace DreamDungeon
                 DungeonProgressionManager.Instance.OnLevelUp += OnProgressionLevelChanged;
                 DungeonProgressionManager.Instance.OnExpChanged -= OnProgressionExpChanged;
                 DungeonProgressionManager.Instance.OnExpChanged += OnProgressionExpChanged;
+            }
+            if (CrystalShopManager.Instance != null)
+            {
+                CrystalShopManager.Instance.OnEquippedSkinChanged -= OnEquippedSkinChanged;
+                CrystalShopManager.Instance.OnEquippedSkinChanged += OnEquippedSkinChanged;
             }
         }
 
@@ -713,11 +723,19 @@ namespace DreamDungeon
                 if (mon == null) continue;
                 int avail = monsterInventory != null ? monsterInventory.GetAvailable(mon.monsterId) : 0;
                 bool unlocked = avail > 0;
+                MonsterSkinDefinition equippedSkin = CrystalShopManager.Instance != null
+                    ? CrystalShopManager.Instance.GetEquippedSkin(mon.monsterId)
+                    : null;
                 Sprite icon = mon.icon != null ? mon.icon : (uiAssets != null ? uiAssets.GetMonsterFallbackIcon(idx) : null);
-                string costLine = unlocked ? $"Owned Avail: {avail}  •  ATK {mon.attack} / HP {mon.maxHP}" : $"Buy in Shop ({mon.goldCost}G)";
+                string skinBadge = equippedSkin != null ? $"  •  [Skin: {equippedSkin.displayName}]" : string.Empty;
+                string costLine = unlocked
+                    ? $"Owned Avail: {avail}  •  ATK {mon.attack} / HP {mon.maxHP}{skinBadge}"
+                    : $"Buy in Shop ({mon.goldCost}G){skinBadge}";
                 bool isSelected = string.Equals(selectedItemId, mon.monsterId, StringComparison.OrdinalIgnoreCase);
 
                 MonsterData captured = mon;
+                MonsterSkinDefinition capturedSkin = equippedSkin;
+                Color? skinTint = unlocked && equippedSkin != null ? equippedSkin.visualTint : (Color?)null;
                 CreateItemSlot(icon, mon.monsterName, costLine, unlocked, isSelected, () =>
                 {
                     selectedItemId = captured.monsterId;
@@ -725,7 +743,10 @@ namespace DreamDungeon
                     {
                         monsterPlacement.SelectMonster(captured.monsterId);
                         if (selectedItemDetailText != null)
-                            selectedItemDetailText.text = $"{captured.monsterName} (HP {captured.maxHP} / ATK {captured.attack})\nTap a Monster Room on the Grid to place.";
+                        {
+                            string skinNote = capturedSkin != null ? $" | Skin: {capturedSkin.displayName} (Cosmetic)" : string.Empty;
+                            selectedItemDetailText.text = $"{captured.monsterName} (HP {captured.maxHP} / ATK {captured.attack}{skinNote})\nTap a Monster Room on the Grid to place.";
+                        }
                         if (rightToolsPanel != null) rightToolsPanel.SetActive(false);
                         SetStatus($"Selected {captured.monsterName}. Tap a Monster Room on the Grid to place.");
                     }
@@ -736,12 +757,12 @@ namespace DreamDungeon
                         editorUI?.OpenMonsterShopPanel();
                     }
                     RebuildBuildToolsList();
-                });
+                }, skinTint);
                 idx++;
             }
         }
 
-        private void CreateItemSlot(Sprite icon, string itemName, string subText, bool unlocked, bool isSelected, Action onClick)
+        private void CreateItemSlot(Sprite icon, string itemName, string subText, bool unlocked, bool isSelected, Action onClick, Color? iconTintOverride = null)
         {
             GameObject slot = new GameObject($"Slot_{itemName}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             slot.transform.SetParent(itemListContainer, false);
@@ -767,7 +788,7 @@ namespace DreamDungeon
             {
                 iconImg.sprite = icon;
                 iconImg.preserveAspect = true;
-                iconImg.color = unlocked ? Color.white : new Color(0.55f, 0.55f, 0.60f, 0.8f);
+                iconImg.color = iconTintOverride ?? (unlocked ? Color.white : new Color(0.55f, 0.55f, 0.60f, 0.8f));
             }
             else
             {

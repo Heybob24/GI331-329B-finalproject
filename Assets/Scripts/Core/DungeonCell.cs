@@ -44,7 +44,6 @@ namespace DreamDungeon
                 DungeonRoomType.DungeonCore => DungeonCellType.DungeonCore,
                 DungeonRoomType.MonsterRoom => DungeonCellType.MonsterRoom,
                 DungeonRoomType.TreasureRoom => DungeonCellType.TreasureRoom,
-                DungeonRoomType.MagicRoom => DungeonCellType.MagicRoom,
                 DungeonRoomType.BossRoom => DungeonCellType.BossRoom,
                 DungeonRoomType.Path => DungeonCellType.Path,
                 _ => DungeonCellType.Empty
@@ -82,7 +81,6 @@ namespace DreamDungeon
                 DungeonCellType.DungeonCore => new Color(.66f, .31f, .82f),
                 DungeonCellType.MonsterRoom => new Color(.72f, .25f, .21f),
                 DungeonCellType.TreasureRoom => new Color(.88f, .71f, .19f),
-                DungeonCellType.MagicRoom => new Color(.28f, .42f, .75f),
                 DungeonCellType.BossRoom => new Color(.55f, .12f, .15f),
                 DungeonCellType.Path => new Color(.48f, .43f, .38f),
                 _ => new Color(.20f, .25f, .29f)

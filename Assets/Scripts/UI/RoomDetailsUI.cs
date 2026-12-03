@@ -108,7 +108,48 @@ namespace DreamDungeon
             string upgradeInfo = canUpgrade
                 ? $"Next upgrade: {goldCost} Gold, {soulCost} Soul"
                 : (!string.IsNullOrEmpty(upgradeError) ? upgradeError : "This room cannot be upgraded.");
-            bodyText.text = $"{data.description}\n\nLevel: {instance.upgradeLevel} / {data.maxLevel}\nGrid: ({instance.position.x + 1}, {instance.position.y + 1})\nSize: {rotatedWidth}×{rotatedHeight}\nCapacity: {data.maxCapacity}\n{upgradeInfo}";
+            string roomBonusInfo = string.Empty;
+            if (data.roomType == DungeonRoomType.MonsterRoom)
+            {
+                int currentBonusPct = Mathf.RoundToInt(MonsterBattleActor.GetMonsterRoomStatBonusRate(instance.upgradeLevel) * 100f);
+                if (instance.upgradeLevel < data.maxLevel)
+                {
+                    int nextBonusPct = Mathf.RoundToInt(MonsterBattleActor.GetMonsterRoomStatBonusRate(instance.upgradeLevel + 1) * 100f);
+                    roomBonusInfo = $"\nMonster Buff: +{currentBonusPct}% HP & ATK\nNext Level Buff: +{nextBonusPct}% HP & ATK";
+                }
+                else
+                {
+                    roomBonusInfo = $"\nMonster Buff: +{currentBonusPct}% HP & ATK (Max)";
+                }
+            }
+            else if (data.roomType == DungeonRoomType.TreasureRoom)
+            {
+                int currentGoldPct = Mathf.RoundToInt(BattleRewardCalculator.GetTreasureRoomGoldBonusRateForLevel(instance.upgradeLevel) * 100f);
+                if (instance.upgradeLevel < data.maxLevel)
+                {
+                    int nextGoldPct = Mathf.RoundToInt(BattleRewardCalculator.GetTreasureRoomGoldBonusRateForLevel(instance.upgradeLevel + 1) * 100f);
+                    roomBonusInfo = $"\nBattle Gold Bonus: +{currentGoldPct}%\nNext Level Bonus: +{nextGoldPct}%";
+                }
+                else
+                {
+                    roomBonusInfo = $"\nBattle Gold Bonus: +{currentGoldPct}% (Max)";
+                }
+            }
+            else if (data.roomType == DungeonRoomType.BossRoom)
+            {
+                int currentBossPct = Mathf.RoundToInt(BossBattleActor.GetBossRoomStatBonusRate(instance.upgradeLevel) * 100f);
+                if (instance.upgradeLevel < data.maxLevel)
+                {
+                    int nextBossPct = Mathf.RoundToInt(BossBattleActor.GetBossRoomStatBonusRate(instance.upgradeLevel + 1) * 100f);
+                    roomBonusInfo = $"\nBoss Buff: +{currentBossPct}% HP & ATK\nNext Level Buff: +{nextBossPct}% HP & ATK";
+                }
+                else
+                {
+                    roomBonusInfo = $"\nBoss Buff: +{currentBossPct}% HP & ATK (Max)";
+                }
+            }
+
+            bodyText.text = $"{data.description}\n\nLevel: {instance.upgradeLevel} / {data.maxLevel}\nGrid: ({instance.position.x + 1}, {instance.position.y + 1})\nSize: {rotatedWidth}×{rotatedHeight}\nCapacity: {data.maxCapacity}{roomBonusInfo}\n{upgradeInfo}";
             upgradeButton.interactable = canUpgrade;
             statusText.text = canUpgrade || data.maxLevel > instance.upgradeLevel ? string.Empty : "Maximum room level reached.";
         }
@@ -150,7 +191,6 @@ namespace DreamDungeon
         {
             DungeonRoomType.MonsterRoom => new Color(.72f, .25f, .21f),
             DungeonRoomType.TreasureRoom => new Color(.88f, .71f, .19f),
-            DungeonRoomType.MagicRoom => new Color(.38f, .28f, .75f),
             DungeonRoomType.BossRoom => new Color(.55f, .16f, .4f),
             DungeonRoomType.Entrance => new Color(.91f, .66f, .26f),
             DungeonRoomType.DungeonCore => new Color(.66f, .31f, .82f),

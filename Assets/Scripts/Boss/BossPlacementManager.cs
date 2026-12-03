@@ -43,6 +43,10 @@ namespace DreamDungeon
             if (subscribed || grid == null || roomManager == null) return;
             grid.CellSelected += OnCellSelected;
             roomManager.LayoutChanged += RefreshVisuals;
+            if (CrystalShopManager.Instance != null)
+            {
+                CrystalShopManager.Instance.OnEquippedSkinChanged += HandleEquippedSkinChanged;
+            }
             subscribed = true;
         }
 
@@ -51,8 +55,14 @@ namespace DreamDungeon
             if (!subscribed) return;
             grid.CellSelected -= OnCellSelected;
             roomManager.LayoutChanged -= RefreshVisuals;
+            if (CrystalShopManager.Instance != null)
+            {
+                CrystalShopManager.Instance.OnEquippedSkinChanged -= HandleEquippedSkinChanged;
+            }
             subscribed = false;
         }
+
+        private void HandleEquippedSkinChanged(string _, string __) => RefreshVisuals();
 
         private void OnDestroy()
         {
@@ -249,11 +259,13 @@ namespace DreamDungeon
                     if (data != null && data.bossIcon != null && spriteRenderer.sprite == null)
                         spriteRenderer.sprite = data.bossIcon;
                     spriteRenderer.color = Color.white;
+                    CrystalShopManager.TryApplyEquippedSkinVisual(unit.bossId, spriteRenderer, out _);
                     spriteRenderer.sortingOrder = 6;
                 }
                 else if (visual.GetComponentInChildren<Renderer>() is Renderer renderer)
                 {
                     renderer.material.color = data != null ? data.bossColor : new Color(0.85f, 0.2f, 0.2f);
+                    CrystalShopManager.TryApplyEquippedSkinVisual(unit.bossId, renderer);
                 }
 
                 visuals.Add(visual);

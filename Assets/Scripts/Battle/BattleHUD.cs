@@ -150,7 +150,17 @@ namespace DreamDungeon
             }
         }
 
-        public void ShowResult(bool victory, int wave, int defeated, int coreHp, int gold, int soul, int exp)
+        public void ShowResult(
+            bool victory,
+            int wave,
+            int defeated,
+            int coreHp,
+            int gold,
+            int soul,
+            int exp,
+            int baseGold = -1,
+            int treasureBonusGold = 0,
+            int boosterBonusGold = 0)
         {
             if (resultPanel != null) resultPanel.SetActive(true);
 
@@ -199,9 +209,33 @@ namespace DreamDungeon
 
             if (resultRewardText != null)
             {
-                resultRewardText.text = (victory || BattleSession.IsEndlessBattle)
-                    ? $"REWARDS\nGold +{gold:N0}    |    Soul +{soul:N0}    |    EXP +{exp:N0}"
-                    : (gold > 0 || soul > 0 ? $"REWARDS\nGold +{gold:N0}    |    Soul +{soul:N0}" : "No rewards claimed.");
+                bool showExp = victory || BattleSession.IsEndlessBattle;
+                bool hasGoldBreakdown = gold > 0 && (treasureBonusGold > 0 || boosterBonusGold > 0);
+                if (hasGoldBreakdown)
+                {
+                    int displayBaseGold = baseGold >= 0 ? baseGold : Mathf.Max(0, gold - treasureBonusGold - boosterBonusGold);
+                    System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                    sb.AppendLine("REWARDS");
+                    sb.AppendLine($"Base Gold: +{displayBaseGold:N0}");
+                    if (treasureBonusGold > 0)
+                    {
+                        sb.AppendLine($"Treasure Room Bonus: +{treasureBonusGold:N0}");
+                    }
+                    if (boosterBonusGold > 0)
+                    {
+                        sb.AppendLine($"Booster Bonus: +{boosterBonusGold:N0}");
+                    }
+                    sb.Append(showExp
+                        ? $"Total Gold: +{gold:N0}   |   Soul +{soul:N0}   |   EXP +{exp:N0}"
+                        : $"Total Gold: +{gold:N0}   |   Soul +{soul:N0}");
+                    resultRewardText.text = sb.ToString();
+                }
+                else
+                {
+                    resultRewardText.text = showExp
+                        ? $"REWARDS\nGold +{gold:N0}    |    Soul +{soul:N0}    |    EXP +{exp:N0}"
+                        : (gold > 0 || soul > 0 ? $"REWARDS\nGold +{gold:N0}    |    Soul +{soul:N0}" : "No rewards claimed.");
+                }
             }
 
             bool isSpecialMode = BattleSession.IsCampaignBattle || BattleSession.IsEndlessBattle || BattleSession.IsChallengeBattle;
@@ -381,11 +415,14 @@ namespace DreamDungeon
             // 4. Rewards Box
             GameObject rewardBox = new GameObject("RewardBox", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             rewardBox.transform.SetParent(contentRt, false);
-            rewardBox.GetComponent<LayoutElement>().preferredHeight = 118f;
+            rewardBox.GetComponent<LayoutElement>().preferredHeight = 160f;
             rewardBox.GetComponent<Image>().color = new Color(0.16f, 0.12f, 0.07f, 0.96f);
-            resultRewardText = Label(rewardBox.transform, "ResultReward", "", 25, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.92f), Vector2.zero);
+            resultRewardText = Label(rewardBox.transform, "ResultReward", "", 25, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), Vector2.zero);
             resultRewardText.color = new Color(0.98f, 0.85f, 0.42f);
-            resultRewardText.lineSpacing = 1.25f;
+            resultRewardText.lineSpacing = 1.18f;
+            resultRewardText.resizeTextForBestFit = true;
+            resultRewardText.resizeTextMinSize = 16;
+            resultRewardText.resizeTextMaxSize = 25;
 
             // 5. Flexible Spacer
             GameObject spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));

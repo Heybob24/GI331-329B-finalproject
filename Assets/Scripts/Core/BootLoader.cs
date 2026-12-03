@@ -5,6 +5,19 @@ namespace DreamDungeon
 {
     public sealed class BootLoader : MonoBehaviour
     {
+        public const int DefaultTargetFrameRate = 60;
+
+        public static void ApplyDefaultFrameRate()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = DefaultTargetFrameRate;
+        }
+
+        private void Awake()
+        {
+            ApplyDefaultFrameRate();
+        }
+
         private IEnumerator Start()
         {
             if (GameManager.Instance == null)

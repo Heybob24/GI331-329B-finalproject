@@ -16,7 +16,6 @@ namespace DreamDungeon
             { "entrance", 1 },
             { "spawner", 1 },
             { "monster_room", 1 },
-            { "magic_room", 4 },
             { "boss_room", 5 },
             { "dark_room", 8 }
         };

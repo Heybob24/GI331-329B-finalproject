@@ -18,9 +18,12 @@ namespace DreamDungeon
         private readonly List<BossBattleActor> bosses = new List<BossBattleActor>();
         private readonly List<GameObject> worldTiles = new List<GameObject>();
         private readonly List<ICombatTarget> monsterCombatTargets = new List<ICombatTarget>();
-        private int bossesDefeatedCount = 0;
+        private int enemyBossesDefeatedCount = 0;
+        private readonly HashSet<string> countedEnemyBossIds = new HashSet<string>(StringComparer.Ordinal);
         private int realTimeQuestKillsReported = 0;
         private int realTimeAchKillsReported = 0;
+
+        public int EnemyBossesDefeatedCount => enemyBossesDefeatedCount + (waveManager != null ? waveManager.BossUnitDefeatedCount : 0);
 
         private WaveManager waveManager;
         private BattleSpeedController speedController;
@@ -250,7 +253,10 @@ namespace DreamDungeon
                     go.transform.localScale = Vector3.one * (cellSize * 0.45f);
 
                     MonsterBattleActor actor = go.GetComponent<MonsterBattleActor>() ?? go.AddComponent<MonsterBattleActor>();
-                    actor.Initialize(def, data.level, data.instanceId, whiteSprite);
+                    int hostMonsterRoomLevel = (room.roomType == DungeonRoomType.MonsterRoom && room.isPlaced)
+                        ? Mathf.Max(1, room.upgradeLevel)
+                        : 1;
+                    actor.Initialize(def, data.level, data.instanceId, whiteSprite, hostMonsterRoomLevel);
                     actor.Died += OnMonsterDied;
 
                     monsters.Add(actor);
@@ -261,7 +267,8 @@ namespace DreamDungeon
 
             // 4b. Spawn Boss Defenders
             bosses.Clear();
-            bossesDefeatedCount = 0;
+            enemyBossesDefeatedCount = 0;
+            countedEnemyBossIds.Clear();
             if (layout.bosses != null)
             {
                 foreach (BossInstanceData data in layout.bosses)
@@ -279,7 +286,10 @@ namespace DreamDungeon
                     go.transform.localScale = Vector3.one * (cellSize * 0.7f);
 
                     BossBattleActor actor = go.GetComponent<BossBattleActor>() ?? go.AddComponent<BossBattleActor>();
-                    actor.Initialize(def, data.level, data.instanceId, whiteSprite);
+                    int hostBossRoomLevel = (room.roomType == DungeonRoomType.BossRoom && room.isPlaced)
+                        ? Mathf.Max(1, room.upgradeLevel)
+                        : 1;
+                    actor.Initialize(def, data.level, data.instanceId, whiteSprite, hostBossRoomLevel);
                     actor.Died += OnBossDied;
 
                     bosses.Add(actor);
@@ -502,7 +512,7 @@ namespace DreamDungeon
             int completedWaves = Mathf.Max(0, CurrentWave - 1);
             int elites = waveManager.EliteDefeatedCount;
             int normals = Mathf.Max(0, waveManager.DefeatedCount - elites);
-            int totalBosses = bossesDefeatedCount + waveManager.BossUnitDefeatedCount;
+            int totalBosses = EnemyBossesDefeatedCount;
             var breakdown = ScoreCalculator.Calculate(sCfg, completedWaves, CurrentWave, normals, elites, totalBosses, CoreHP, CoreMaxHP, runElapsedTime, false);
             liveScore = breakdown.TotalScore;
         }
@@ -561,9 +571,40 @@ namespace DreamDungeon
 
         private void OnBossDied(BossBattleActor actor)
         {
+            HandleBossActorDied(actor);
+        }
+
+        /// <summary>
+        /// Handles BossBattleActor death. Player defensive bosses (CombatTeam.Monster)
+        /// must NEVER increment enemy boss defeat counts.
+        /// </summary>
+        public void HandleBossActorDied(BossBattleActor actor)
+        {
+            if (actor == null) return;
             monsterCombatTargets.Remove(actor);
-            bossesDefeatedCount++;
+
+            // Only count enemy-faction bosses; player defensive bosses belong to CombatTeam.Monster
+            if (actor.Team == CombatTeam.Adventurer)
+            {
+                RecordEnemyBossDefeated(actor.InstanceId);
+            }
             Notify();
+        }
+
+        /// <summary>
+        /// Records a defeated enemy boss once per unique instanceId (deduplicated).
+        /// </summary>
+        public bool RecordEnemyBossDefeated(string enemyBossInstanceId)
+        {
+            string key = string.IsNullOrWhiteSpace(enemyBossInstanceId)
+                ? $"enemy_boss_{enemyBossesDefeatedCount + 1}"
+                : enemyBossInstanceId.Trim();
+            if (!countedEnemyBossIds.Add(key))
+            {
+                return false;
+            }
+            enemyBossesDefeatedCount++;
+            return true;
         }
 
         private void OnCoreDestroyed()
@@ -584,10 +625,16 @@ namespace DreamDungeon
             speedController.ResetSpeed();
 
             int completedWaves = victory ? TotalWaves : Mathf.Max(0, CurrentWave - 1);
-            int totalBossesKilled = bossesDefeatedCount + (waveManager != null ? waveManager.BossUnitDefeatedCount : 0);
+            int totalBossesKilled = EnemyBossesDefeatedCount;
             int elitesKilled = waveManager != null ? waveManager.EliteDefeatedCount : 0;
             int normalsKilled = waveManager != null ? Mathf.Max(0, waveManager.DefeatedCount - elitesKilled) : 0;
             BattleSession.MarkRealTimeKillsReported(realTimeQuestKillsReported, realTimeAchKillsReported);
+
+            // Active Resource Boosters (2x Gold / 2x Soul) & placed Treasure Room Gold Bonus applied ONCE to Raid rewards
+            CrystalShopManager shopMgr = CrystalShopManager.Instance ?? FindAnyObjectByType<CrystalShopManager>() ?? CrystalShopManager.EnsureInstance();
+            float boosterGoldMult = shopMgr != null ? shopMgr.GetActiveGoldBoosterMultiplier() : 1.0f;
+            float boosterSoulMult = shopMgr != null ? shopMgr.GetActiveSoulBoosterMultiplier() : 1.0f;
+            float treasureGoldBonusRate = BattleRewardCalculator.CalculateTreasureRoomGoldBonusRate(layout);
 
             if (BattleSession.IsEndlessBattle)
             {
@@ -605,13 +652,19 @@ namespace DreamDungeon
                     runElapsedTime,
                     grantImmediateCurrency: false);
 
+                int baseGold = Mathf.Max(0, outcome.RewardGold);
+                int finalGold = BattleRewardCalculator.ComputeGoldWithTreasureAndBooster(
+                    baseGold, treasureGoldBonusRate, boosterGoldMult,
+                    out int treasureBonusGold, out int boosterBonusGold);
+                int boostedSoul = Mathf.RoundToInt(outcome.RewardSoul * boosterSoulMult);
+
                 liveScore = outcome.ScoreBreakdown.TotalScore;
                 BattleSession.SetResult(
                     endlessWavesCleared > 0,
                     CurrentWave,
                     waveManager.DefeatedCount,
-                    outcome.RewardGold,
-                    outcome.RewardSoul,
+                    finalGold,
+                    boostedSoul,
                     outcome.RewardExp,
                     isFirstClear: false,
                     isPerfectClear: false,
@@ -627,7 +680,7 @@ namespace DreamDungeon
                 Notify();
 
                 hud?.ShowResult(false, CurrentWave, waveManager.DefeatedCount, CoreHP,
-                    outcome.RewardGold, outcome.RewardSoul, outcome.RewardExp);
+                    finalGold, boostedSoul, outcome.RewardExp, baseGold, treasureBonusGold, boosterBonusGold);
                 return;
             }
 
@@ -648,13 +701,19 @@ namespace DreamDungeon
                     runElapsedTime,
                     grantImmediateCurrency: false);
 
+                int baseGold = Mathf.Max(0, outcome.RewardGold);
+                int finalGold = BattleRewardCalculator.ComputeGoldWithTreasureAndBooster(
+                    baseGold, treasureGoldBonusRate, boosterGoldMult,
+                    out int treasureBonusGold, out int boosterBonusGold);
+                int boostedSoul = Mathf.RoundToInt(outcome.RewardSoul * boosterSoulMult);
+
                 liveScore = outcome.ScoreBreakdown.TotalScore;
                 BattleSession.SetResult(
                     outcome.Completed,
                     CurrentWave,
                     waveManager.DefeatedCount,
-                    outcome.RewardGold,
-                    outcome.RewardSoul,
+                    finalGold,
+                    boostedSoul,
                     outcome.RewardExp,
                     isFirstClear: outcome.IsFirstClear,
                     isPerfectClear: false,
@@ -670,7 +729,7 @@ namespace DreamDungeon
                 Notify();
 
                 hud?.ShowResult(outcome.Completed, CurrentWave, waveManager.DefeatedCount, CoreHP,
-                    outcome.RewardGold, outcome.RewardSoul, outcome.RewardExp);
+                    finalGold, boostedSoul, outcome.RewardExp, baseGold, treasureBonusGold, boosterBonusGold);
                 return;
             }
 
@@ -685,16 +744,22 @@ namespace DreamDungeon
                     completedWaves,
                     TotalWaves,
                     waveManager.DefeatedCount,
-                    bossesDefeatedCount,
+                    totalBossesKilled,
                     CoreHP,
                     CoreMaxHP,
                     grantImmediateCurrency: false);
 
+                int baseGold = Mathf.Max(0, breakdown.TotalGold);
+                int finalGold = BattleRewardCalculator.ComputeGoldWithTreasureAndBooster(
+                    baseGold, treasureGoldBonusRate, boosterGoldMult,
+                    out int treasureBonusGold, out int boosterBonusGold);
+                int boostedSoul = Mathf.RoundToInt(breakdown.TotalSoul * boosterSoulMult);
+
                 int bossDefeatedForProg = (!string.IsNullOrWhiteSpace(BattleSession.StageBossId) && victory)
-                    ? Mathf.Max(1, bossesDefeatedCount)
-                    : bossesDefeatedCount;
+                    ? Mathf.Max(1, totalBossesKilled)
+                    : totalBossesKilled;
                 BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount,
-                    breakdown.TotalGold, breakdown.TotalSoul, breakdown.TotalEXP,
+                    finalGold, boostedSoul, breakdown.TotalEXP,
                     breakdown.IsFirstClear, breakdown.IsPerfectClear,
                     bossesDefeated: bossDefeatedForProg);
 
@@ -706,23 +771,28 @@ namespace DreamDungeon
                 Notify();
 
                 hud?.ShowResult(victory, CurrentWave, waveManager.DefeatedCount, CoreHP,
-                    breakdown.TotalGold, breakdown.TotalSoul, breakdown.TotalEXP);
+                    finalGold, boostedSoul, breakdown.TotalEXP, baseGold, treasureBonusGold, boosterBonusGold);
                 return;
             }
 
-            float goldMult = DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance.GetGoldMultiplier() : 1.0f;
-            float soulMult = DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance.GetSoulMultiplier() : 1.0f;
+            float facilityGoldMult = DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance.GetGoldMultiplier() : 1.0f;
+            float soulMult = (DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance.GetSoulMultiplier() : 1.0f) * boosterSoulMult;
 
-            BattleRewardResult reward = BattleRewardCalculator.Calculate(victory, CurrentWave, waveManager.DefeatedCount, configuration, goldMult, soulMult, bossesDefeatedCount);
-            BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount, reward.Gold, reward.Soul, reward.Exp, bossesDefeated: bossesDefeatedCount);
+            BattleRewardResult reward = BattleRewardCalculator.Calculate(victory, CurrentWave, waveManager.DefeatedCount, configuration, facilityGoldMult, soulMult, totalBossesKilled);
+            int stdBaseGold = Mathf.Max(0, reward.Gold);
+            int stdFinalGold = BattleRewardCalculator.ComputeGoldWithTreasureAndBooster(
+                stdBaseGold, treasureGoldBonusRate, boosterGoldMult,
+                out int stdTreasureBonusGold, out int stdBoosterBonusGold);
 
-            DungeonProgressionManager.Instance?.RecordRaidResult(victory, CurrentWave, waveManager.DefeatedCount, bossesDefeatedCount);
+            BattleSession.SetResult(victory, CurrentWave, waveManager.DefeatedCount, stdFinalGold, reward.Soul, reward.Exp, bossesDefeated: totalBossesKilled);
+
+            DungeonProgressionManager.Instance?.RecordRaidResult(victory, CurrentWave, waveManager.DefeatedCount, totalBossesKilled);
             DungeonProgressionManager.Instance?.AddExp(reward.Exp);
 
             int remainingQuestKills = Mathf.Max(0, waveManager.DefeatedCount - realTimeQuestKillsReported);
             int remainingAchKills = Mathf.Max(0, waveManager.DefeatedCount - realTimeAchKillsReported);
-            QuestManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, remainingQuestKills, bossesDefeatedCount);
-            AchievementManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, remainingAchKills, bossesDefeatedCount);
+            QuestManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, remainingQuestKills, totalBossesKilled);
+            AchievementManager.Instance?.NotifyBattleResult(BattleSession.CurrentBattleResultId, victory, completedWaves, remainingAchKills, totalBossesKilled);
 
             RefreshLiveScore();
             TrackRaidOutcomeAnalytics(victory, CurrentWave, liveScore);
@@ -731,7 +801,8 @@ namespace DreamDungeon
             Notify();
 
             AudioManager.Instance?.PlayBattleResult(victory);
-            hud?.ShowResult(victory, CurrentWave, waveManager.DefeatedCount, CoreHP, reward.Gold, reward.Soul, reward.Exp);
+            hud?.ShowResult(victory, CurrentWave, waveManager.DefeatedCount, CoreHP,
+                stdFinalGold, reward.Soul, reward.Exp, stdBaseGold, stdTreasureBonusGold, stdBoosterBonusGold);
         }
 
         private void TrackRaidOutcomeAnalytics(bool raidVictory, int finalWave, int finalScore)
@@ -756,9 +827,47 @@ namespace DreamDungeon
             }
         }
 
+        private bool pausedByBackground = false;
+        private bool wasPausedBeforeBackground = false;
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            HandleApplicationPause(pauseStatus);
+        }
+
+        /// <summary>
+        /// Pauses an active battle when the app moves to background and resumes it on return
+        /// (unless the player had manually paused beforehand), preserving wave, HP, and rewards.
+        /// </summary>
+        public void HandleApplicationPause(bool pauseStatus)
+        {
+            if (state != BattleState.InProgress) return;
+            if (pauseStatus)
+            {
+                wasPausedBeforeBackground = speedController.IsPaused;
+                if (!wasPausedBeforeBackground)
+                {
+                    pausedByBackground = true;
+                    speedController.SetPaused(true);
+                    Notify();
+                }
+            }
+            else
+            {
+                if (pausedByBackground && !wasPausedBeforeBackground)
+                {
+                    speedController.SetPaused(false);
+                    Notify();
+                }
+                pausedByBackground = false;
+                wasPausedBeforeBackground = false;
+            }
+        }
+
         public void SetPaused(bool paused)
         {
             if (state != BattleState.InProgress) return;
+            pausedByBackground = false;
             speedController.SetPaused(paused);
         }
 
@@ -875,7 +984,8 @@ namespace DreamDungeon
             }
             worldTiles.Clear();
             dungeonRenderer?.Clear();
-            bossesDefeatedCount = 0;
+            enemyBossesDefeatedCount = 0;
+            countedEnemyBossIds.Clear();
             realTimeQuestKillsReported = 0;
             realTimeAchKillsReported = 0;
             initialized = false;

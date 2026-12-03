@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace DreamDungeon
 {
@@ -21,7 +22,17 @@ namespace DreamDungeon
         private ITimeProvider timeProvider = new SystemTimeProvider();
         private bool isClaiming;
         private bool suppressEarnTracking;
-        private bool subscribed;
+        private bool sceneHooked;
+
+        // Tracked scene-local manager references so DontDestroyOnLoad QuestManager cleanly rebinds on scene loads
+        private CurrencyManager subscribedCurrency;
+        private DungeonProgressionManager subscribedProgression;
+        private DungeonCoreUpgradeManager subscribedCoreUpgrade;
+        private DungeonExpansionManager subscribedExpansion;
+        private DungeonFacilityManager subscribedFacility;
+        private RoomManager subscribedRoom;
+        private RoomShopManager subscribedRoomShop;
+        private MonsterShopManager subscribedMonsterShop;
 
         public QuestDatabase Database => database;
         public MainQuestManager MainQuests => mainQuestManager;
@@ -71,24 +82,44 @@ namespace DreamDungeon
 
         private void Start()
         {
-            SubscribeToGameEvents();
+            RefreshSceneEventSubscriptions();
             SyncCumulativeObjectives();
         }
 
         private void OnEnable()
         {
-            SubscribeToGameEvents();
+            if (!sceneHooked)
+            {
+                SceneManager.sceneLoaded += OnSceneLoaded;
+                sceneHooked = true;
+            }
+            RefreshSceneEventSubscriptions();
         }
 
         private void OnDisable()
         {
+            if (sceneHooked)
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                sceneHooked = false;
+            }
             UnsubscribeFromGameEvents();
         }
 
         private void OnDestroy()
         {
+            if (sceneHooked)
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                sceneHooked = false;
+            }
             UnsubscribeFromGameEvents();
             if (Instance == this) Instance = null;
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            RefreshSceneEventSubscriptions();
         }
 
         public void EnsureDatabaseAndSubManagers()
@@ -347,9 +378,9 @@ namespace DreamDungeon
             {
                 ReportObjectiveProgress(QuestObjectiveType.DefeatAdventurer, adventurersDefeated);
             }
-            if (bossesDefeated > 0 || (victory && HasPlacedBossInCurrentLayout()))
+            if (bossesDefeated > 0)
             {
-                ReportObjectiveProgress(QuestObjectiveType.DefeatBoss, Mathf.Max(1, bossesDefeated));
+                ReportObjectiveProgress(QuestObjectiveType.DefeatBoss, bossesDefeated);
             }
             PersistQuestProgressImmediately();
         }
@@ -673,92 +704,143 @@ namespace DreamDungeon
             }
         }
 
+        public void RefreshSceneEventSubscriptions()
+        {
+            SubscribeToGameEvents();
+        }
+
         private void SubscribeToGameEvents()
         {
-            if (subscribed) return;
-            subscribed = true;
-
-            if (CurrencyManager.Instance != null)
+            CurrencyManager currentCurrency = CurrencyManager.Instance != null ? CurrencyManager.Instance : FindAnyObjectByType<CurrencyManager>();
+            if (subscribedCurrency != currentCurrency)
             {
-                CurrencyManager.Instance.CurrencyAdded -= OnCurrencyAdded;
-                CurrencyManager.Instance.CurrencyAdded += OnCurrencyAdded;
+                if (subscribedCurrency != null) subscribedCurrency.CurrencyAdded -= OnCurrencyAdded;
+                subscribedCurrency = currentCurrency;
+            }
+            if (subscribedCurrency != null)
+            {
+                subscribedCurrency.CurrencyAdded -= OnCurrencyAdded;
+                subscribedCurrency.CurrencyAdded += OnCurrencyAdded;
             }
 
-            if (DungeonProgressionManager.Instance != null)
+            DungeonProgressionManager currentProg = DungeonProgressionManager.Instance != null ? DungeonProgressionManager.Instance : FindAnyObjectByType<DungeonProgressionManager>();
+            if (subscribedProgression != currentProg)
             {
-                DungeonProgressionManager.Instance.OnLevelUp -= OnDungeonLevelUp;
-                DungeonProgressionManager.Instance.OnLevelUp += OnDungeonLevelUp;
+                if (subscribedProgression != null) subscribedProgression.OnLevelUp -= OnDungeonLevelUp;
+                subscribedProgression = currentProg;
+            }
+            if (subscribedProgression != null)
+            {
+                subscribedProgression.OnLevelUp -= OnDungeonLevelUp;
+                subscribedProgression.OnLevelUp += OnDungeonLevelUp;
             }
 
-            if (DungeonCoreUpgradeManager.Instance != null)
+            DungeonCoreUpgradeManager currentCore = DungeonCoreUpgradeManager.Instance != null ? DungeonCoreUpgradeManager.Instance : FindAnyObjectByType<DungeonCoreUpgradeManager>();
+            if (subscribedCoreUpgrade != currentCore)
             {
-                DungeonCoreUpgradeManager.Instance.OnCoreUpgraded -= OnCoreUpgraded;
-                DungeonCoreUpgradeManager.Instance.OnCoreUpgraded += OnCoreUpgraded;
+                if (subscribedCoreUpgrade != null) subscribedCoreUpgrade.OnCoreUpgraded -= OnCoreUpgraded;
+                subscribedCoreUpgrade = currentCore;
+            }
+            if (subscribedCoreUpgrade != null)
+            {
+                subscribedCoreUpgrade.OnCoreUpgraded -= OnCoreUpgraded;
+                subscribedCoreUpgrade.OnCoreUpgraded += OnCoreUpgraded;
             }
 
-            if (DungeonExpansionManager.Instance != null)
+            DungeonExpansionManager currentExp = DungeonExpansionManager.Instance != null ? DungeonExpansionManager.Instance : FindAnyObjectByType<DungeonExpansionManager>();
+            if (subscribedExpansion != currentExp)
             {
-                DungeonExpansionManager.Instance.OnGridExpanded -= OnGridExpanded;
-                DungeonExpansionManager.Instance.OnGridExpanded += OnGridExpanded;
+                if (subscribedExpansion != null) subscribedExpansion.OnGridExpanded -= OnGridExpanded;
+                subscribedExpansion = currentExp;
+            }
+            if (subscribedExpansion != null)
+            {
+                subscribedExpansion.OnGridExpanded -= OnGridExpanded;
+                subscribedExpansion.OnGridExpanded += OnGridExpanded;
             }
 
-            if (DungeonFacilityManager.Instance != null)
+            DungeonFacilityManager currentFac = DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance : FindAnyObjectByType<DungeonFacilityManager>();
+            if (subscribedFacility != currentFac)
             {
-                DungeonFacilityManager.Instance.OnFacilityUpgraded -= OnFacilityUpgraded;
-                DungeonFacilityManager.Instance.OnFacilityUpgraded += OnFacilityUpgraded;
+                if (subscribedFacility != null) subscribedFacility.OnFacilityUpgraded -= OnFacilityUpgraded;
+                subscribedFacility = currentFac;
+            }
+            if (subscribedFacility != null)
+            {
+                subscribedFacility.OnFacilityUpgraded -= OnFacilityUpgraded;
+                subscribedFacility.OnFacilityUpgraded += OnFacilityUpgraded;
             }
 
-            if (RoomManager.Instance != null)
+            RoomManager currentRoom = RoomManager.Instance != null ? RoomManager.Instance : FindAnyObjectByType<RoomManager>();
+            if (subscribedRoom != currentRoom)
             {
-                RoomManager.Instance.RoomPlaced -= OnRoomPlaced;
-                RoomManager.Instance.RoomPlaced += OnRoomPlaced;
-                RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
-                RoomManager.Instance.MonsterPlaced += OnMonsterPlaced;
-                RoomManager.Instance.BossPlaced -= OnBossPlaced;
-                RoomManager.Instance.BossPlaced += OnBossPlaced;
+                if (subscribedRoom != null)
+                {
+                    subscribedRoom.RoomPlaced -= OnRoomPlaced;
+                    subscribedRoom.MonsterPlaced -= OnMonsterPlaced;
+                    subscribedRoom.BossPlaced -= OnBossPlaced;
+                }
+                subscribedRoom = currentRoom;
+            }
+            if (subscribedRoom != null)
+            {
+                subscribedRoom.RoomPlaced -= OnRoomPlaced;
+                subscribedRoom.RoomPlaced += OnRoomPlaced;
+                subscribedRoom.MonsterPlaced -= OnMonsterPlaced;
+                subscribedRoom.MonsterPlaced += OnMonsterPlaced;
+                subscribedRoom.BossPlaced -= OnBossPlaced;
+                subscribedRoom.BossPlaced += OnBossPlaced;
             }
 
-            var roomShop = FindAnyObjectByType<RoomShopManager>();
-            if (roomShop != null)
+            RoomShopManager currentRoomShop = FindAnyObjectByType<RoomShopManager>();
+            if (subscribedRoomShop != currentRoomShop)
             {
-                roomShop.PurchaseCompleted -= OnRoomPurchased;
-                roomShop.PurchaseCompleted += OnRoomPurchased;
+                if (subscribedRoomShop != null) subscribedRoomShop.PurchaseCompleted -= OnRoomPurchased;
+                subscribedRoomShop = currentRoomShop;
+            }
+            if (subscribedRoomShop != null)
+            {
+                subscribedRoomShop.PurchaseCompleted -= OnRoomPurchased;
+                subscribedRoomShop.PurchaseCompleted += OnRoomPurchased;
             }
 
-            var monsterShop = FindAnyObjectByType<MonsterShopManager>();
-            if (monsterShop != null)
+            MonsterShopManager currentMonsterShop = FindAnyObjectByType<MonsterShopManager>();
+            if (subscribedMonsterShop != currentMonsterShop)
             {
-                monsterShop.PurchaseCompleted -= OnMonsterPurchased;
-                monsterShop.PurchaseCompleted += OnMonsterPurchased;
+                if (subscribedMonsterShop != null) subscribedMonsterShop.PurchaseCompleted -= OnMonsterPurchased;
+                subscribedMonsterShop = currentMonsterShop;
+            }
+            if (subscribedMonsterShop != null)
+            {
+                subscribedMonsterShop.PurchaseCompleted -= OnMonsterPurchased;
+                subscribedMonsterShop.PurchaseCompleted += OnMonsterPurchased;
             }
         }
 
         private void UnsubscribeFromGameEvents()
         {
-            if (!subscribed) return;
-            subscribed = false;
-
-            if (CurrencyManager.Instance != null)
-                CurrencyManager.Instance.CurrencyAdded -= OnCurrencyAdded;
-            if (DungeonProgressionManager.Instance != null)
-                DungeonProgressionManager.Instance.OnLevelUp -= OnDungeonLevelUp;
-            if (DungeonCoreUpgradeManager.Instance != null)
-                DungeonCoreUpgradeManager.Instance.OnCoreUpgraded -= OnCoreUpgraded;
-            if (DungeonExpansionManager.Instance != null)
-                DungeonExpansionManager.Instance.OnGridExpanded -= OnGridExpanded;
-            if (DungeonFacilityManager.Instance != null)
-                DungeonFacilityManager.Instance.OnFacilityUpgraded -= OnFacilityUpgraded;
-            if (RoomManager.Instance != null)
+            if (subscribedCurrency != null) subscribedCurrency.CurrencyAdded -= OnCurrencyAdded;
+            if (subscribedProgression != null) subscribedProgression.OnLevelUp -= OnDungeonLevelUp;
+            if (subscribedCoreUpgrade != null) subscribedCoreUpgrade.OnCoreUpgraded -= OnCoreUpgraded;
+            if (subscribedExpansion != null) subscribedExpansion.OnGridExpanded -= OnGridExpanded;
+            if (subscribedFacility != null) subscribedFacility.OnFacilityUpgraded -= OnFacilityUpgraded;
+            if (subscribedRoom != null)
             {
-                RoomManager.Instance.RoomPlaced -= OnRoomPlaced;
-                RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
-                RoomManager.Instance.BossPlaced -= OnBossPlaced;
+                subscribedRoom.RoomPlaced -= OnRoomPlaced;
+                subscribedRoom.MonsterPlaced -= OnMonsterPlaced;
+                subscribedRoom.BossPlaced -= OnBossPlaced;
             }
+            if (subscribedRoomShop != null) subscribedRoomShop.PurchaseCompleted -= OnRoomPurchased;
+            if (subscribedMonsterShop != null) subscribedMonsterShop.PurchaseCompleted -= OnMonsterPurchased;
 
-            var roomShop = FindAnyObjectByType<RoomShopManager>();
-            if (roomShop != null) roomShop.PurchaseCompleted -= OnRoomPurchased;
-            var monsterShop = FindAnyObjectByType<MonsterShopManager>();
-            if (monsterShop != null) monsterShop.PurchaseCompleted -= OnMonsterPurchased;
+            subscribedCurrency = null;
+            subscribedProgression = null;
+            subscribedCoreUpgrade = null;
+            subscribedExpansion = null;
+            subscribedFacility = null;
+            subscribedRoom = null;
+            subscribedRoomShop = null;
+            subscribedMonsterShop = null;
         }
 
         private void OnCurrencyAdded(int goldAmount, int soulAmount, int crystalAmount)

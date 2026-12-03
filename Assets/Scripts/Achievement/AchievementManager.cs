@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace DreamDungeon
 {
@@ -16,7 +17,15 @@ namespace DreamDungeon
 
         private bool isClaiming;
         private bool suppressTracking;
-        private bool subscribed;
+        private bool sceneHooked;
+
+        // Tracked scene-local manager references so DontDestroyOnLoad AchievementManager cleanly rebinds on scene loads
+        private CurrencyManager subscribedCurrency;
+        private DungeonProgressionManager subscribedProgression;
+        private DungeonCoreUpgradeManager subscribedCoreUpgrade;
+        private DungeonExpansionManager subscribedExpansion;
+        private DungeonFacilityManager subscribedFacility;
+        private RoomManager subscribedRoom;
 
         public AchievementDatabase Database => database;
 
@@ -52,24 +61,44 @@ namespace DreamDungeon
 
         private void Start()
         {
-            SubscribeToGameEvents();
+            RefreshSceneEventSubscriptions();
             SyncCumulativeObjectives();
         }
 
         private void OnEnable()
         {
-            SubscribeToGameEvents();
+            if (!sceneHooked)
+            {
+                SceneManager.sceneLoaded += OnSceneLoaded;
+                sceneHooked = true;
+            }
+            RefreshSceneEventSubscriptions();
         }
 
         private void OnDisable()
         {
+            if (sceneHooked)
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                sceneHooked = false;
+            }
             UnsubscribeFromGameEvents();
         }
 
         private void OnDestroy()
         {
+            if (sceneHooked)
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                sceneHooked = false;
+            }
             UnsubscribeFromGameEvents();
             if (Instance == this) Instance = null;
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            RefreshSceneEventSubscriptions();
         }
 
         public void EnsureDatabase()
@@ -222,9 +251,9 @@ namespace DreamDungeon
             {
                 ReportProgress(QuestObjectiveType.DefeatAdventurer, adventurersDefeated);
             }
-            if (bossesDefeated > 0 || (victory && HasPlacedBoss()))
+            if (bossesDefeated > 0)
             {
-                ReportProgress(QuestObjectiveType.DefeatBoss, Mathf.Max(1, bossesDefeated));
+                ReportProgress(QuestObjectiveType.DefeatBoss, bossesDefeated);
             }
             PersistAchievementProgressImmediately();
         }
@@ -467,70 +496,111 @@ namespace DreamDungeon
             }
         }
 
+        public void RefreshSceneEventSubscriptions()
+        {
+            SubscribeToGameEvents();
+        }
+
         private void SubscribeToGameEvents()
         {
-            if (subscribed) return;
-            subscribed = true;
-
-            if (CurrencyManager.Instance != null)
+            CurrencyManager currentCurrency = CurrencyManager.Instance != null ? CurrencyManager.Instance : FindAnyObjectByType<CurrencyManager>();
+            if (subscribedCurrency != currentCurrency)
             {
-                CurrencyManager.Instance.CurrencyAdded -= OnCurrencyAdded;
-                CurrencyManager.Instance.CurrencyAdded += OnCurrencyAdded;
+                if (subscribedCurrency != null) subscribedCurrency.CurrencyAdded -= OnCurrencyAdded;
+                subscribedCurrency = currentCurrency;
+            }
+            if (subscribedCurrency != null)
+            {
+                subscribedCurrency.CurrencyAdded -= OnCurrencyAdded;
+                subscribedCurrency.CurrencyAdded += OnCurrencyAdded;
             }
 
-            if (DungeonProgressionManager.Instance != null)
+            DungeonProgressionManager currentProg = DungeonProgressionManager.Instance != null ? DungeonProgressionManager.Instance : FindAnyObjectByType<DungeonProgressionManager>();
+            if (subscribedProgression != currentProg)
             {
-                DungeonProgressionManager.Instance.OnLevelUp -= OnDungeonLevelUp;
-                DungeonProgressionManager.Instance.OnLevelUp += OnDungeonLevelUp;
+                if (subscribedProgression != null) subscribedProgression.OnLevelUp -= OnDungeonLevelUp;
+                subscribedProgression = currentProg;
+            }
+            if (subscribedProgression != null)
+            {
+                subscribedProgression.OnLevelUp -= OnDungeonLevelUp;
+                subscribedProgression.OnLevelUp += OnDungeonLevelUp;
             }
 
-            if (DungeonCoreUpgradeManager.Instance != null)
+            DungeonCoreUpgradeManager currentCore = DungeonCoreUpgradeManager.Instance != null ? DungeonCoreUpgradeManager.Instance : FindAnyObjectByType<DungeonCoreUpgradeManager>();
+            if (subscribedCoreUpgrade != currentCore)
             {
-                DungeonCoreUpgradeManager.Instance.OnCoreUpgraded -= OnCoreUpgraded;
-                DungeonCoreUpgradeManager.Instance.OnCoreUpgraded += OnCoreUpgraded;
+                if (subscribedCoreUpgrade != null) subscribedCoreUpgrade.OnCoreUpgraded -= OnCoreUpgraded;
+                subscribedCoreUpgrade = currentCore;
+            }
+            if (subscribedCoreUpgrade != null)
+            {
+                subscribedCoreUpgrade.OnCoreUpgraded -= OnCoreUpgraded;
+                subscribedCoreUpgrade.OnCoreUpgraded += OnCoreUpgraded;
             }
 
-            if (DungeonExpansionManager.Instance != null)
+            DungeonExpansionManager currentExp = DungeonExpansionManager.Instance != null ? DungeonExpansionManager.Instance : FindAnyObjectByType<DungeonExpansionManager>();
+            if (subscribedExpansion != currentExp)
             {
-                DungeonExpansionManager.Instance.OnGridExpanded -= OnGridExpanded;
-                DungeonExpansionManager.Instance.OnGridExpanded += OnGridExpanded;
+                if (subscribedExpansion != null) subscribedExpansion.OnGridExpanded -= OnGridExpanded;
+                subscribedExpansion = currentExp;
+            }
+            if (subscribedExpansion != null)
+            {
+                subscribedExpansion.OnGridExpanded -= OnGridExpanded;
+                subscribedExpansion.OnGridExpanded += OnGridExpanded;
             }
 
-            if (DungeonFacilityManager.Instance != null)
+            DungeonFacilityManager currentFac = DungeonFacilityManager.Instance != null ? DungeonFacilityManager.Instance : FindAnyObjectByType<DungeonFacilityManager>();
+            if (subscribedFacility != currentFac)
             {
-                DungeonFacilityManager.Instance.OnFacilityUpgraded -= OnFacilityUpgraded;
-                DungeonFacilityManager.Instance.OnFacilityUpgraded += OnFacilityUpgraded;
+                if (subscribedFacility != null) subscribedFacility.OnFacilityUpgraded -= OnFacilityUpgraded;
+                subscribedFacility = currentFac;
+            }
+            if (subscribedFacility != null)
+            {
+                subscribedFacility.OnFacilityUpgraded -= OnFacilityUpgraded;
+                subscribedFacility.OnFacilityUpgraded += OnFacilityUpgraded;
             }
 
-            if (RoomManager.Instance != null)
+            RoomManager currentRoom = RoomManager.Instance != null ? RoomManager.Instance : FindAnyObjectByType<RoomManager>();
+            if (subscribedRoom != currentRoom)
             {
-                RoomManager.Instance.RoomPlaced -= OnRoomPlaced;
-                RoomManager.Instance.RoomPlaced += OnRoomPlaced;
-                RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
-                RoomManager.Instance.MonsterPlaced += OnMonsterPlaced;
+                if (subscribedRoom != null)
+                {
+                    subscribedRoom.RoomPlaced -= OnRoomPlaced;
+                    subscribedRoom.MonsterPlaced -= OnMonsterPlaced;
+                }
+                subscribedRoom = currentRoom;
+            }
+            if (subscribedRoom != null)
+            {
+                subscribedRoom.RoomPlaced -= OnRoomPlaced;
+                subscribedRoom.RoomPlaced += OnRoomPlaced;
+                subscribedRoom.MonsterPlaced -= OnMonsterPlaced;
+                subscribedRoom.MonsterPlaced += OnMonsterPlaced;
             }
         }
 
         private void UnsubscribeFromGameEvents()
         {
-            if (!subscribed) return;
-            subscribed = false;
-
-            if (CurrencyManager.Instance != null)
-                CurrencyManager.Instance.CurrencyAdded -= OnCurrencyAdded;
-            if (DungeonProgressionManager.Instance != null)
-                DungeonProgressionManager.Instance.OnLevelUp -= OnDungeonLevelUp;
-            if (DungeonCoreUpgradeManager.Instance != null)
-                DungeonCoreUpgradeManager.Instance.OnCoreUpgraded -= OnCoreUpgraded;
-            if (DungeonExpansionManager.Instance != null)
-                DungeonExpansionManager.Instance.OnGridExpanded -= OnGridExpanded;
-            if (DungeonFacilityManager.Instance != null)
-                DungeonFacilityManager.Instance.OnFacilityUpgraded -= OnFacilityUpgraded;
-            if (RoomManager.Instance != null)
+            if (subscribedCurrency != null) subscribedCurrency.CurrencyAdded -= OnCurrencyAdded;
+            if (subscribedProgression != null) subscribedProgression.OnLevelUp -= OnDungeonLevelUp;
+            if (subscribedCoreUpgrade != null) subscribedCoreUpgrade.OnCoreUpgraded -= OnCoreUpgraded;
+            if (subscribedExpansion != null) subscribedExpansion.OnGridExpanded -= OnGridExpanded;
+            if (subscribedFacility != null) subscribedFacility.OnFacilityUpgraded -= OnFacilityUpgraded;
+            if (subscribedRoom != null)
             {
-                RoomManager.Instance.RoomPlaced -= OnRoomPlaced;
-                RoomManager.Instance.MonsterPlaced -= OnMonsterPlaced;
+                subscribedRoom.RoomPlaced -= OnRoomPlaced;
+                subscribedRoom.MonsterPlaced -= OnMonsterPlaced;
             }
+
+            subscribedCurrency = null;
+            subscribedProgression = null;
+            subscribedCoreUpgrade = null;
+            subscribedExpansion = null;
+            subscribedFacility = null;
+            subscribedRoom = null;
         }
 
         private void OnCurrencyAdded(int goldAmount, int soulAmount, int crystalAmount)
