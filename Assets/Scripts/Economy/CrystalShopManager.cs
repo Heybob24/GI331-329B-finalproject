@@ -991,6 +991,8 @@ namespace DreamDungeon
         public int GetCurrentGoldBalance()
         {
             if (CurrencyManager.Instance != null) return Mathf.Max(0, CurrencyManager.Instance.Gold);
+            if (SaveManager.TryGetSharedCurrency(out int sharedGold, out _, out _))
+                return Mathf.Max(0, sharedGold);
             if (SaveManager.TryPeekModeSave(SaveManager.ActiveSaveMode, out DungeonSaveData modeSave) && modeSave != null)
                 return Mathf.Max(0, modeSave.gold);
             return 1000;
@@ -999,6 +1001,8 @@ namespace DreamDungeon
         public int GetCurrentSoulBalance()
         {
             if (CurrencyManager.Instance != null) return Mathf.Max(0, CurrencyManager.Instance.Soul);
+            if (SaveManager.TryGetSharedCurrency(out _, out int sharedSoul, out _))
+                return Mathf.Max(0, sharedSoul);
             if (SaveManager.TryPeekModeSave(SaveManager.ActiveSaveMode, out DungeonSaveData modeSave) && modeSave != null)
                 return Mathf.Max(0, modeSave.soul);
             return 200;

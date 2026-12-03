@@ -24,10 +24,16 @@ namespace DreamDungeon
         private DungeonValidator validator;
         private int gold;
 
+        public const int BaseGridDimension = 9;
+
         public DungeonLayoutData Layout => layout;
         public DungeonGrid Grid => grid;
         public int GridWidth => gridWidth;
         public int GridHeight => gridHeight;
+        public bool IsGridExpanded =>
+            gridWidth > BaseGridDimension ||
+            gridHeight > BaseGridDimension ||
+            (layout != null && (layout.gridWidth > BaseGridDimension || layout.gridHeight > BaseGridDimension));
         public int Gold => currencyManager != null ? currencyManager.Gold : gold;
         public CurrencyManager Currency => currencyManager;
         public RoomInventoryManager Inventory => inventoryManager;
@@ -204,10 +210,31 @@ namespace DreamDungeon
             return validator.ValidatePlacement(layout, candidate, ignoredInstanceId, out error);
         }
 
+        public bool CanMoveRoom(DungeonRoomInstanceData room, out string error)
+        {
+            if (room == null)
+            {
+                error = "Select a room to move.";
+                return false;
+            }
+            if (room.roomType == DungeonRoomType.Entrance)
+            {
+                error = "Entrance cannot be moved.";
+                return false;
+            }
+            if (room.roomType == DungeonRoomType.DungeonCore && !IsGridExpanded)
+            {
+                error = "Expand the dungeon grid first to move the Dungeon Core.";
+                return false;
+            }
+            error = string.Empty;
+            return true;
+        }
+
         public bool CanMove(string instanceId, Vector2Int destination, out string error)
         {
             DungeonRoomInstanceData existing = FindById(instanceId);
-            if (existing == null) { error = "Select a room to move."; return false; }
+            if (!CanMoveRoom(existing, out error)) return false;
             DungeonRoomInstanceData moved = Clone(existing);
             moved.position = destination;
             return validator.ValidatePlacement(layout, moved, existing.instanceId, out error);
@@ -282,11 +309,9 @@ namespace DreamDungeon
         public bool TryMove(string instanceId, Vector2Int destination, out string error)
         {
             DungeonRoomInstanceData existing = FindById(instanceId);
-            if (existing == null) { error = "Select a room to move."; return false; }
-            if (existing.roomType == DungeonRoomType.Entrance || existing.roomType == DungeonRoomType.DungeonCore)
+            if (!CanMoveRoom(existing, out error))
             {
-                error = "Entrance and Dungeon Core cannot be moved.";
-                AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
+                if (existing != null) AudioManager.Instance?.PlaySFX(AudioId.Build_Invalid);
                 return false;
             }
 
@@ -301,7 +326,17 @@ namespace DreamDungeon
             Replace(existing, moved);
             RefreshLayout();
             AudioManager.Instance?.PlaySFX(AudioId.Build_Room_Place);
-            error = "Room moved.";
+            if (existing.roomType == DungeonRoomType.DungeonCore)
+            {
+                bool connected = pathfinder != null && pathfinder.TryFindRoute(layout, out _);
+                error = connected
+                    ? "Dungeon Core moved."
+                    : "Dungeon Core moved. Connect a Path from Entrance to Dungeon Core before raiding.";
+            }
+            else
+            {
+                error = "Room moved.";
+            }
             TriggerAutoSaveAfterEdit();
             return true;
         }

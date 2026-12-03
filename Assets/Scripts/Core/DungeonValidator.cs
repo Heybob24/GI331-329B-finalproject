@@ -30,6 +30,12 @@ namespace DreamDungeon
                 }
             }
 
+            if (candidate.roomType == DungeonRoomType.DungeonCore)
+            {
+                error = string.Empty;
+                return true;
+            }
+
             var withoutMoving = new List<DungeonRoomInstanceData>();
             foreach (DungeonRoomInstanceData room in layout.rooms)
                 if (room.instanceId != ignoredInstanceId) withoutMoving.Add(room);

@@ -131,15 +131,19 @@ namespace DreamDungeon
         public bool BeginMove(string instanceId)
         {
             DungeonRoomInstanceData room = roomManager.FindRoom(instanceId);
-            if (room == null) { Report("Select a placed room first."); return false; }
-            if (room.roomType == DungeonRoomType.Entrance || room.roomType == DungeonRoomType.DungeonCore)
-            { Report("Entrance and Dungeon Core cannot be moved."); return false; }
+            if (!roomManager.CanMoveRoom(room, out string error))
+            {
+                Report(error);
+                return false;
+            }
             CancelExternalUnitPlacements();
             movingRoomId = instanceId;
             tool = DungeonBuildTool.Move;
             ToolChanged?.Invoke(tool);
             preview.Clear();
-            Report("Move selected room to a valid green cell.");
+            Report(room.roomType == DungeonRoomType.DungeonCore
+                ? "Move Dungeon Core to a valid green cell."
+                : "Move selected room to a valid green cell.");
             return true;
         }
 
@@ -262,13 +266,15 @@ namespace DreamDungeon
             if (string.IsNullOrEmpty(movingRoomId))
             {
                 if (selectedAtCell == null) { Report("Tap an existing room to select it for moving."); return; }
-                if (selectedAtCell.roomType == DungeonRoomType.Entrance || selectedAtCell.roomType == DungeonRoomType.DungeonCore)
+                if (!roomManager.CanMoveRoom(selectedAtCell, out string error))
                 {
-                    Report("Entrance and Dungeon Core cannot be moved.");
+                    Report(error);
                     return;
                 }
                 movingRoomId = selectedAtCell.instanceId;
-                Report("Room selected. Tap a green destination cell.");
+                Report(selectedAtCell.roomType == DungeonRoomType.DungeonCore
+                    ? "Dungeon Core selected. Tap a green destination cell."
+                    : "Room selected. Tap a green destination cell.");
                 return;
             }
 

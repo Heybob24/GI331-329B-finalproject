@@ -17,6 +17,7 @@ namespace DreamDungeon
         private Text bodyText;
         private Text statusText;
         private Button upgradeButton;
+        private Button moveButton;
         private string currentInstanceId;
 
         public void Configure(RectTransform safeArea, RoomDatabase roomDatabase, RoomManager manager,
@@ -77,12 +78,12 @@ namespace DreamDungeon
             statusText = RoomUIFactory.CreateText(window, "RoomDetailsStatus", string.Empty, 18, new Vector2(0, -320), new Vector2(820, 55), new Color(.85f, .84f, .75f));
 
             upgradeButton = RoomUIFactory.CreateButton(window, "UpgradeRoomButton", "UPGRADE", new Vector2(-260, -410), new Vector2(250, 80), new Color(.42f, .29f, .12f), 20);
-            Button move = RoomUIFactory.CreateButton(window, "MoveRoomButton", "MOVE", new Vector2(0, -410), new Vector2(200, 80), new Color(.16f, .30f, .36f), 20);
+            moveButton = RoomUIFactory.CreateButton(window, "MoveRoomButton", "MOVE", new Vector2(0, -410), new Vector2(200, 80), new Color(.16f, .30f, .36f), 20);
             Button rotate = RoomUIFactory.CreateButton(window, "RotateRoomButton", "ROTATE", new Vector2(250, -410), new Vector2(230, 80), new Color(.27f, .23f, .38f), 20);
             Button remove = RoomUIFactory.CreateButton(window, "RemoveRoomButton", "REMOVE", new Vector2(-125, -510), new Vector2(240, 72), new Color(.37f, .18f, .21f), 19);
             Button close = RoomUIFactory.CreateButton(window, "CloseRoomDetailsButton", "CLOSE", new Vector2(145, -510), new Vector2(210, 72), new Color(.20f, .22f, .27f), 19);
             upgradeButton.onClick.AddListener(Upgrade);
-            move.onClick.AddListener(Move);
+            moveButton.onClick.AddListener(Move);
             rotate.onClick.AddListener(Rotate);
             remove.onClick.AddListener(Remove);
             close.onClick.AddListener(Close);
@@ -151,7 +152,17 @@ namespace DreamDungeon
 
             bodyText.text = $"{data.description}\n\nLevel: {instance.upgradeLevel} / {data.maxLevel}\nGrid: ({instance.position.x + 1}, {instance.position.y + 1})\nSize: {rotatedWidth}×{rotatedHeight}\nCapacity: {data.maxCapacity}{roomBonusInfo}\n{upgradeInfo}";
             upgradeButton.interactable = canUpgrade;
-            statusText.text = canUpgrade || data.maxLevel > instance.upgradeLevel ? string.Empty : "Maximum room level reached.";
+            string moveError = string.Empty;
+            bool canMove = roomManager != null && roomManager.CanMoveRoom(instance, out moveError);
+            if (moveButton != null) moveButton.interactable = canMove;
+            if (instance.roomType == DungeonRoomType.DungeonCore)
+            {
+                statusText.text = canMove ? "Grid expanded: you can move the Dungeon Core." : moveError;
+            }
+            else
+            {
+                statusText.text = canUpgrade || data.maxLevel > instance.upgradeLevel ? string.Empty : "Maximum room level reached.";
+            }
         }
 
         private void Upgrade()
@@ -164,8 +175,15 @@ namespace DreamDungeon
 
         private void Move()
         {
-            if (placement != null && placement.BeginMove(currentInstanceId)) Close();
-            else if (placement == null) statusText.text = "Room Placement is not configured.";
+            if (placement == null) { statusText.text = "Room Placement is not configured."; return; }
+            if (placement.BeginMove(currentInstanceId))
+            {
+                Close();
+            }
+            else if (roomManager != null && !roomManager.CanMoveRoom(roomManager.FindRoom(currentInstanceId), out string moveError))
+            {
+                statusText.text = moveError;
+            }
         }
 
         private void Rotate()

@@ -492,6 +492,44 @@ namespace DreamDungeon.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             });
 
+            Run("Test_36b_Expansion_UnlocksMovingDungeonCore", () =>
+            {
+                var go = new GameObject("TestExp_36b");
+                go.AddComponent<DungeonGrid>();
+                var rm = go.AddComponent<RoomManager>();
+                rm.Initialize();
+
+                DungeonRoomInstanceData core = rm.Layout.rooms.Find(r => r.roomType == DungeonRoomType.DungeonCore);
+                DungeonRoomInstanceData entrance = rm.Layout.rooms.Find(r => r.roomType == DungeonRoomType.Entrance);
+                Assert(core != null && entrance != null, "Initial layout should have Entrance and DungeonCore");
+                Assert(!rm.IsGridExpanded, "Initial 9x9 grid should not be expanded");
+                Assert(!rm.CanMoveRoom(core, out _), "Core should not be movable before expanding grid");
+                Assert(!rm.TryMove(core.instanceId, new Vector2Int(7, 5), out _), "TryMove Core should fail on 9x9 grid");
+
+                bool resized = rm.SetGridDimensions(11, 11, out string resizeErr);
+                Assert(resized, "Resize to 11x11 should succeed: " + resizeErr);
+                Assert(rm.IsGridExpanded, "11x11 grid should be marked expanded");
+                Assert(rm.CanMoveRoom(core, out _), "Core should be movable after expanding grid");
+                Assert(!rm.CanMoveRoom(entrance, out _), "Entrance should still not be movable after expanding grid");
+
+                // Cannot move Core onto occupied cell or out of bounds
+                Assert(!rm.TryMove(core.instanceId, entrance.position, out _), "Core cannot move onto Entrance cell");
+                Assert(!rm.TryMove(core.instanceId, new Vector2Int(11, 4), out _), "Core cannot move out of bounds");
+
+                // Can move Core into newly expanded area and reconnect with Path tiles
+                bool movedCore = rm.TryMove(core.instanceId, new Vector2Int(9, 4), out string moveErr);
+                Assert(movedCore, "Core should move to (9,4) after expansion: " + moveErr);
+                DungeonRoomInstanceData movedCoreData = rm.Layout.rooms.Find(r => r.roomType == DungeonRoomType.DungeonCore);
+                Assert(movedCoreData != null && movedCoreData.position == new Vector2Int(9, 4), "Core position should update to (9,4)");
+                Assert(!rm.Pathfinder.TryFindRoute(rm.Layout, out _), "Route should be disconnected before adding connecting paths");
+
+                Assert(rm.TryPlacePath(new Vector2Int(7, 4), out string p1Err), "Should allow placing Path at (7,4) to reconnect: " + p1Err);
+                Assert(rm.TryPlacePath(new Vector2Int(8, 4), out string p2Err), "Should allow placing Path at (8,4) to reconnect: " + p2Err);
+                Assert(rm.Pathfinder.TryFindRoute(rm.Layout, out _), "Route should be connected again after placing paths");
+
+                UnityEngine.Object.DestroyImmediate(go);
+            });
+
             // ==========================================
             // GROUP 5: FACILITIES (Tests 37 - 41)
             // ==========================================

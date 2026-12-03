@@ -451,6 +451,11 @@ namespace DreamDungeon
             {
                 model.currencyData.crystalBalance = CrystalManager.Instance.CrystalBalance;
             }
+            if (CurrencyManager.Instance != null)
+            {
+                model.currencyData.gold = CurrencyManager.Instance.Gold;
+                model.currencyData.soul = CurrencyManager.Instance.Soul;
+            }
 
             SelectedGameMode activeMode = SaveManager.ActiveSaveMode;
             if (SaveManager.Instance != null && RoomManager.Instance != null)
@@ -459,14 +464,9 @@ namespace DreamDungeon
                 model.SetModeSaveSlot(activeMode, modeSave.saveTimestamp, JsonUtility.ToJson(modeSave, false));
             }
 
-            // Only mirror legacy top-level dungeon/currency/progression fields for Campaign so modes never overwrite each other
+            // Only mirror legacy top-level dungeon/progression fields for Campaign so modes never overwrite each other
             if (activeMode == SelectedGameMode.Campaign)
             {
-                if (CurrencyManager.Instance != null)
-                {
-                    model.currencyData.gold = CurrencyManager.Instance.Gold;
-                    model.currencyData.soul = CurrencyManager.Instance.Soul;
-                }
 
                 if (DungeonProgressionManager.Instance != null)
                 {
@@ -575,6 +575,13 @@ namespace DreamDungeon
                     model.currencyData.totalCrystalPurchased,
                     model.currencyData.totalCrystalSpent);
             }
+            if (model.currencyData != null)
+            {
+                SaveManager.SaveSharedCurrency(
+                    model.currencyData.gold,
+                    model.currencyData.soul,
+                    model.currencyData.crystalBalance);
+            }
 
             if (model.settingsData != null)
             {
@@ -678,7 +685,9 @@ namespace DreamDungeon
             }
             else if (CurrencyManager.Instance != null && model.currencyData != null)
             {
-                // Fresh mode without an existing save yet: sync shared Crystal only
+                // Fresh mode without an existing save yet: sync shared currencies (Gold, Soul, Crystal)
+                CurrencyManager.Instance.SetGold(model.currencyData.gold);
+                CurrencyManager.Instance.SetSoul(model.currencyData.soul);
                 CurrencyManager.Instance.SyncAuthoritativeCrystal(model.currencyData.crystalBalance);
             }
 

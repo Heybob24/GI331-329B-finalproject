@@ -73,9 +73,13 @@ namespace DreamDungeon
         private void LoadPreferences()
         {
             int savedMode = PlayerPrefs.GetInt(PrefKeyMode, (int)SelectedGameMode.Campaign);
-            if (Enum.IsDefined(typeof(SelectedGameMode), savedMode))
+            if (Enum.IsDefined(typeof(SelectedGameMode), savedMode) && (SelectedGameMode)savedMode != SelectedGameMode.Custom)
             {
                 currentMode = (SelectedGameMode)savedMode;
+            }
+            else
+            {
+                currentMode = SelectedGameMode.Campaign;
             }
 
             string savedName = PlayerPrefs.GetString(PrefKeyDungeonName, "My Dungeon");

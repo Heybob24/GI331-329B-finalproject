@@ -77,14 +77,18 @@ namespace DreamDungeon
         public void RefreshAll()
         {
             SelectedGameModeManager mgr = SelectedGameModeManager.EnsureInstance();
-
-            // Live Currency values per selected mode (Crystal is shared account-wide; Gold is per-mode)
-            int gold = 1000;
-            if (SaveManager.TryPeekModeSave(mgr.CurrentMode, out DungeonSaveData modeSave) && modeSave != null)
+            if (mgr.CurrentMode == SelectedGameMode.Custom)
             {
-                gold = modeSave.gold;
+                mgr.SelectMode(SelectedGameMode.Campaign);
             }
-            else if (CurrencyManager.Instance != null && mgr.CurrentMode == SaveManager.ActiveSaveMode)
+
+            // Live Currency values (shared across all modes)
+            int gold = 1000;
+            if (SaveManager.TryGetSharedCurrency(out int sharedGold, out _, out _))
+            {
+                gold = sharedGold;
+            }
+            else if (CurrencyManager.Instance != null)
             {
                 gold = CurrencyManager.Instance.Gold;
             }
@@ -201,7 +205,7 @@ namespace DreamDungeon
             // 2. TITLE HEADER: Skull Emblem + SELECT GAME MODE
             BuildTitleHeader(layoutRt);
 
-            // 3. CENTER: 4 Game Mode Cards (2x2 GridLayoutGroup)
+            // 3. CENTER: 3 Game Mode Cards (Top row: Campaign & Endless, Bottom row: Challenge centered)
             BuildModeCardsGrid(layoutRt);
 
             // 4. BOTTOM BAR: Back Button + Selected Mode Description
@@ -308,29 +312,49 @@ namespace DreamDungeon
 
         private void BuildModeCardsGrid(RectTransform parent)
         {
-            GameObject gridContainer = new GameObject("ModeCardsGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
+            GameObject gridContainer = new GameObject("ModeCardsGrid", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             gridContainer.transform.SetParent(parent, false);
             LayoutElement le = gridContainer.GetComponent<LayoutElement>();
             le.flexibleHeight = 1f;
             le.minHeight = 960f;
 
-            GridLayoutGroup glg = gridContainer.GetComponent<GridLayoutGroup>();
-            glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            glg.constraintCount = 2;
-            glg.cellSize = new Vector2(468f, 590f);
-            glg.spacing = new Vector2(22f, 22f);
-            glg.childAlignment = TextAnchor.MiddleCenter;
+            VerticalLayoutGroup vlg = gridContainer.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 22f;
+            vlg.childAlignment = TextAnchor.MiddleCenter;
+            vlg.childControlWidth = false;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = false;
+            vlg.childForceExpandHeight = false;
 
-            CreateModeCard(gridContainer.transform, SelectedGameMode.Campaign, "CAMPAIGN");
-            CreateModeCard(gridContainer.transform, SelectedGameMode.Endless, "ENDLESS");
-            CreateModeCard(gridContainer.transform, SelectedGameMode.Challenge, "CHALLENGE");
-            CreateModeCard(gridContainer.transform, SelectedGameMode.Custom, "CUSTOM");
+            Transform topRow = CreateModeCardRow(gridContainer.transform, "ModeCardsTopRow", 958f, 590f);
+            CreateModeCard(topRow, SelectedGameMode.Campaign, "CAMPAIGN");
+            CreateModeCard(topRow, SelectedGameMode.Endless, "ENDLESS");
+
+            Transform bottomRow = CreateModeCardRow(gridContainer.transform, "ModeCardsBottomRow", 958f, 590f);
+            CreateModeCard(bottomRow, SelectedGameMode.Challenge, "CHALLENGE");
+        }
+
+        private static Transform CreateModeCardRow(Transform parent, string name, float width, float height)
+        {
+            GameObject rowObj = new GameObject(name, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            rowObj.transform.SetParent(parent, false);
+            rowObj.GetComponent<RectTransform>().sizeDelta = new Vector2(width, height);
+
+            HorizontalLayoutGroup hlg = rowObj.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 22f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+            return rowObj.transform;
         }
 
         private void CreateModeCard(Transform parent, SelectedGameMode mode, string label)
         {
             GameObject cardRoot = new GameObject($"ModeCard_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
             cardRoot.transform.SetParent(parent, false);
+            cardRoot.GetComponent<RectTransform>().sizeDelta = new Vector2(468f, 590f);
             Image highlightBorder = cardRoot.GetComponent<Image>();
             highlightBorder.color = new Color(0.28f, 0.20f, 0.45f, 0.45f);
 

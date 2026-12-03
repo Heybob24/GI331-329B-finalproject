@@ -71,11 +71,118 @@ namespace DreamDungeon
         public static SaveManager Instance { get; private set; }
 
         private const string SaveKey = "DreamDungeon_SaveData";
+        public const string SharedCurrencySaveKey = "DreamDungeon_SharedCurrency";
         public const string PermanentAchievementSaveKey = "DreamDungeon_AchievementData";
         public const string PermanentQuestSaveKey = "DreamDungeon_QuestData";
         private const string PermanentCampaignSaveKey = "DreamDungeon_CampaignData";
         private const string PermanentEndlessChallengeSaveKey = "DreamDungeon_EndlessChallengeData";
         public const string PermanentCrystalShopSaveKey = "DreamDungeon_CrystalShopState";
+
+        [Serializable]
+        private sealed class SharedCurrencySaveData
+        {
+            public int gold = 1000;
+            public int soul = 200;
+            public int crystal = 0;
+            public long saveTimestamp = 0;
+        }
+
+        public static bool TryGetSharedCurrency(out int gold, out int soul, out int crystal)
+        {
+            gold = 1000;
+            soul = 200;
+            crystal = 0;
+
+            string key = ScopedKey(SharedCurrencySaveKey);
+            if (PlayerPrefs.HasKey(key))
+            {
+                string json = PlayerPrefs.GetString(key, string.Empty);
+                if (!string.IsNullOrEmpty(json))
+                {
+                    try
+                    {
+                        var shared = JsonUtility.FromJson<SharedCurrencySaveData>(json);
+                        if (shared != null)
+                        {
+                            gold = Mathf.Max(0, shared.gold);
+                            soul = Mathf.Max(0, shared.soul);
+                            crystal = Mathf.Max(0, shared.crystal);
+                            return true;
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            // One-time migration fallback from existing per-mode saves or cloud currencyData
+            bool found = false;
+            long bestTs = long.MinValue;
+            SelectedGameMode[] modes = { SelectedGameMode.Campaign, SelectedGameMode.Endless, SelectedGameMode.Challenge, SelectedGameMode.Custom };
+            for (int i = 0; i < modes.Length; i++)
+            {
+                if (TryPeekModeSave(modes[i], out DungeonSaveData modeSave) && modeSave != null)
+                {
+                    if (!found || modeSave.saveTimestamp > bestTs)
+                    {
+                        bestTs = modeSave.saveTimestamp;
+                        gold = Mathf.Max(0, modeSave.gold);
+                        soul = Mathf.Max(0, modeSave.soul);
+                        crystal = Mathf.Max(0, modeSave.crystal);
+                        found = true;
+                    }
+                }
+            }
+
+            if (PlayerDatabaseManager.Instance?.CurrentData?.currencyData != null)
+            {
+                var cloudCur = PlayerDatabaseManager.Instance.CurrentData.currencyData;
+                long cloudTs = PlayerDatabaseManager.Instance.CurrentData.lastModifiedTimestampUtc;
+                if (!found || cloudTs > bestTs)
+                {
+                    gold = Mathf.Max(0, cloudCur.gold);
+                    soul = Mathf.Max(0, cloudCur.soul);
+                    crystal = Mathf.Max(0, cloudCur.crystalBalance);
+                    found = true;
+                }
+            }
+
+            if (found)
+            {
+                SaveSharedCurrency(gold, soul, crystal);
+            }
+            return found;
+        }
+
+        public static void SaveSharedCurrency(int gold, int soul, int crystal)
+        {
+            var data = new SharedCurrencySaveData
+            {
+                gold = Mathf.Max(0, gold),
+                soul = Mathf.Max(0, soul),
+                crystal = Mathf.Max(0, crystal),
+                saveTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            };
+            PlayerPrefs.SetString(ScopedKey(SharedCurrencySaveKey), JsonUtility.ToJson(data, false));
+
+            if (PlayerDatabaseManager.Instance?.CurrentData?.currencyData != null)
+            {
+                PlayerDatabaseManager.Instance.CurrentData.currencyData.gold = data.gold;
+                PlayerDatabaseManager.Instance.CurrentData.currencyData.soul = data.soul;
+            }
+        }
+
+        public static void ApplySharedCurrencyToActiveCurrencyManager()
+        {
+            if (CurrencyManager.Instance == null) return;
+            if (!TryGetSharedCurrency(out int sharedGold, out int sharedSoul, out int sharedCrystal)) return;
+
+            CurrencyManager.Instance.SetGold(sharedGold);
+            CurrencyManager.Instance.SetSoul(sharedSoul);
+            int authCrystal = CrystalManager.Instance != null && AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn
+                ? CrystalManager.Instance.CrystalBalance
+                : sharedCrystal;
+            CurrencyManager.Instance.SetCrystal(authCrystal);
+        }
 
         public static string GetScopedKey(string baseKey) => ScopedKey(baseKey);
 
@@ -125,7 +232,7 @@ namespace DreamDungeon
         }
 
         /// <summary>
-        /// Persists Gold/Soul deltas directly into the active mode save when CurrencyManager
+        /// Persists Gold/Soul deltas directly into the shared wallet and active mode save when CurrencyManager
         /// is not present in the current scene (e.g. ShopScene).
         /// </summary>
         public static bool AddCurrencyToActiveModeSave(int goldDelta, int soulDelta)
@@ -138,11 +245,24 @@ namespace DreamDungeon
                     data = new DungeonSaveData();
                 }
 
-                long nextGold = Math.Max(0L, Math.Min((long)int.MaxValue, (long)data.gold + goldDelta));
-                long nextSoul = Math.Max(0L, Math.Min((long)int.MaxValue, (long)data.soul + soulDelta));
+                int baseGold = data.gold;
+                int baseSoul = data.soul;
+                int baseCrystal = data.crystal;
+                if (TryGetSharedCurrency(out int sharedGold, out int sharedSoul, out int sharedCrystal))
+                {
+                    baseGold = sharedGold;
+                    baseSoul = sharedSoul;
+                    baseCrystal = sharedCrystal;
+                }
+
+                long nextGold = Math.Max(0L, Math.Min((long)int.MaxValue, (long)baseGold + goldDelta));
+                long nextSoul = Math.Max(0L, Math.Min((long)int.MaxValue, (long)baseSoul + soulDelta));
                 data.gold = (int)nextGold;
                 data.soul = (int)nextSoul;
+                data.crystal = baseCrystal;
                 data.saveTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+                SaveSharedCurrency(data.gold, data.soul, data.crystal);
 
                 string json = JsonUtility.ToJson(data, false);
                 PlayerPrefs.SetString(GetModeSaveKey(mode), json);
@@ -152,7 +272,7 @@ namespace DreamDungeon
                 {
                     var model = PlayerDatabaseManager.Instance.CurrentData;
                     model.SetModeSaveSlot(mode, data.saveTimestamp, json);
-                    if (mode == SelectedGameMode.Campaign && model.currencyData != null)
+                    if (model.currencyData != null)
                     {
                         model.currencyData.gold = data.gold;
                         model.currencyData.soul = data.soul;
@@ -621,11 +741,25 @@ namespace DreamDungeon
             {
                 if (CurrencyManager.Instance != null)
                 {
-                    CurrencyManager.Instance.SetGold(saveData.gold);
-                    CurrencyManager.Instance.SetSoul(saveData.soul);
+                    int goldToApply = saveData.gold;
+                    int soulToApply = saveData.soul;
+                    int crystalToApply = saveData.crystal;
+                    if (TryGetSharedCurrency(out int sharedGold, out int sharedSoul, out int sharedCrystal))
+                    {
+                        goldToApply = sharedGold;
+                        soulToApply = sharedSoul;
+                        crystalToApply = sharedCrystal;
+                    }
+                    else
+                    {
+                        SaveSharedCurrency(goldToApply, soulToApply, crystalToApply);
+                    }
+
+                    CurrencyManager.Instance.SetGold(goldToApply);
+                    CurrencyManager.Instance.SetSoul(soulToApply);
                     int authCrystal = CrystalManager.Instance != null && AuthenticationManager.Instance != null && AuthenticationManager.Instance.IsSignedIn
                         ? CrystalManager.Instance.CrystalBalance
-                        : saveData.crystal;
+                        : crystalToApply;
                     CurrencyManager.Instance.SetCrystal(authCrystal);
                 }
 
@@ -707,6 +841,8 @@ namespace DreamDungeon
                     CrystalShopManager.Instance.SaveStateToLocal();
                 }
 
+                SaveSharedCurrency(saveData.gold, saveData.soul, saveData.crystal);
+
                 string json = JsonUtility.ToJson(saveData, false);
                 PlayerPrefs.SetString(GetModeSaveKey(mode), json);
                 PlayerPrefs.Save();
@@ -741,7 +877,11 @@ namespace DreamDungeon
             {
                 LoadPermanentState();
                 SelectedGameMode mode = ActiveSaveMode;
-                if (!TryPeekModeSave(mode, out DungeonSaveData saveData) || saveData == null) return false;
+                if (!TryPeekModeSave(mode, out DungeonSaveData saveData) || saveData == null)
+                {
+                    ApplySharedCurrencyToActiveCurrencyManager();
+                    return false;
+                }
 
                 ApplyModeSaveData(saveData);
 
@@ -806,6 +946,11 @@ namespace DreamDungeon
             DungeonExpansionManager.Instance?.ResetExpansion();
             DungeonFacilityManager.Instance?.ResetFacilities();
             RoomManager.Instance?.ResetToInitialState();
+
+            if (CurrencyManager.Instance != null)
+            {
+                ApplySharedCurrencyToActiveCurrencyManager();
+            }
 
             LoadPermanentState();
 

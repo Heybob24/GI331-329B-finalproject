@@ -163,7 +163,7 @@ namespace DreamDungeon
             OnGridExpanded?.Invoke(_currentDimension, _currentDimension);
             SaveManager.Instance?.SaveGame();
 
-            error = $"Dungeon grid expanded to {_currentDimension}x{_currentDimension}!";
+            error = $"Dungeon grid expanded to {_currentDimension}x{_currentDimension}! You can now move the Dungeon Core.";
             return true;
         }
 

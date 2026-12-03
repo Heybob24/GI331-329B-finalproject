@@ -235,7 +235,10 @@ namespace DreamDungeon
             {
                 if (expansionInfoText != null)
                 {
-                    expansionInfoText.text = $"Current Grid: {dim}x{dim}\nNext Grid: <color=#66ff88>{nextDim}x{nextDim}</color>\nRequired Dungeon Level: <color=#ffff55>{reqLvl}</color>";
+                    string coreMoveNote = dim <= RoomManager.BaseGridDimension
+                        ? "\n<color=#88ddff>Unlocks moving the Dungeon Core</color>"
+                        : "\n<color=#88ddff>Dungeon Core relocation unlocked</color>";
+                    expansionInfoText.text = $"Current Grid: {dim}x{dim}\nNext Grid: <color=#66ff88>{nextDim}x{nextDim}</color>\nRequired Dungeon Level: <color=#ffff55>{reqLvl}</color>{coreMoveNote}";
                 }
 
                 if (expansionCostText != null)
